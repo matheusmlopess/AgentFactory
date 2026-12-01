@@ -78,10 +78,15 @@ jobs:
           name: dist
           path: dist/
 
+  craft-contracts-wheels:
+    name: craft-contracts wheels
+    needs: tests
+    uses: ./.github/workflows/craft-contracts-wheels.yml
+
   github-release:
     name: Create GitHub Release
     runs-on: ubuntu-latest
-    needs: build
+    needs: [build, craft-contracts-wheels]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -92,6 +97,13 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
+          path: dist/
+
+      - name: Download craft-contracts wheels
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: craft-contracts-*
+          merge-multiple: true
           path: dist/
 
       - name: Extract release notes from CHANGELOG.md
@@ -132,3 +144,27 @@ jobs:
 
       - name: Publish to PyPI (OIDC trusted publishing)
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  pypi-publish-craft-contracts:
+    # Off until the owner registers craft-contracts on PyPI with a trusted publisher for this workflow and sets the
+    # repository variable PUBLISH_CRAFT_CONTRACTS=true. Until then the wheels ship only on the GitHub release.
+    name: Publish craft-contracts to PyPI
+    runs-on: ubuntu-latest
+    needs: craft-contracts-wheels
+    if: vars.PUBLISH_CRAFT_CONTRACTS == 'true'
+    environment:
+      name: pypi-craft-contracts
+      url: https://pypi.org/project/craft-contracts/
+
+    steps:
+      - name: Download craft-contracts wheels
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: craft-contracts-*
+          merge-multiple: true
+          path: dist/
+
+      - name: Publish to PyPI (OIDC trusted publishing)
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          skip-existing: true  # the crate version only moves when the contracts change

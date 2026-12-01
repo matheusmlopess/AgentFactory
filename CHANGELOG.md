@@ -7,6 +7,9 @@
 - Canonical plans (`craft-plan/*`) are validated by the Rust core `craft_contracts` when it is installed, on both
   `orchestrate validate` and loading; the Python checks stay as the fallback. `AGENTFACTORY_CONTRACTS=auto|rust|python`
   picks the backend and `orchestrate validate` names it (CRAFT ADR 0006, Rust R1).
+- Releases attach `craft_contracts` wheels (Linux x86_64/aarch64, macOS universal2, Windows x64; abi3, Python 3.11+)
+  and an sdist built by `.github/workflows/craft-contracts-wheels.yml`, which also runs on PRs that touch `crates/`.
+  Publishing them to PyPI is off until `PUBLISH_CRAFT_CONTRACTS=true` is set (CRAFT ADR 0006, Rust R1).
 
 ### Changed
 - Run records carry `"format": "craft-run/0.1"` (`run.json` and `orchestrate run --json`), the shared CRAFT

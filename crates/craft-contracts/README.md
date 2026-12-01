@@ -16,5 +16,7 @@ maturin build --release                               # Python wheel: import cra
 ```
 
 The fixtures are the copy vendored in `src/tests/fixtures/craft/` (contracts 0.2.0); every implementation must pass the same
-files. Next in R1: AgentFactory calls the Python module from its loader, the webapp replaces its hand-kept copies
+files. Wheels for Linux, macOS and Windows are built by `.github/workflows/craft-contracts-wheels.yml` and attached to
+each GitHub release (`pip install craft_contracts-*.whl`); PyPI publishing waits for `PUBLISH_CRAFT_CONTRACTS=true`.
+Next in R1: AgentFactory calls the Python module from its loader, the webapp replaces its hand-kept copies
 (`plan.ts`, `inspect.ts`, `runs.ts`) with the WASM package, and release CI builds the wheel matrix.
