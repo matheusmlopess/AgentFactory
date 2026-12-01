@@ -1,0 +1,12 @@
+{
+  "version": "craft-plan/0.1",
+  "name": "bad",
+  "mode": "sequential",
+  "steps": [
+    {
+      "id": "Step One",
+      "type": "shell",
+      "command": "echo a"
+    }
+  ]
+}

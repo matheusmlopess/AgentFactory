@@ -3,6 +3,10 @@
 
 ## [Unreleased]
 
+### Fixed
+- `orchestrate validate` / `run` reject a canonical plan of an unknown version (`craft-plan/9.9`) instead of reading
+  it as an af-workflow. The CRAFT plan fixtures are vendored in `src/tests/fixtures/craft/` and tested.
+
 ## [v0.5.0] - 2026-11-26
 
 Highlights: the `orchestrate` track is complete (milestone `0.5.0 orchestrate`).

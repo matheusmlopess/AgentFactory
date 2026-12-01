@@ -1,0 +1,11 @@
+{
+  "version": "craft-plan/0.1",
+  "name": "release-notes-shell",
+  "description": "Shell-only sample: collect, count, and an optional step that fails and is skipped.",
+  "mode": "sequential",
+  "steps": [
+    {"id": "collect", "type": "shell", "command": "echo 'v0.5.0: orchestrate dag, checkpoint, delegate'", "expects": "nonempty"},
+    {"id": "count", "type": "shell", "command": "echo 3", "depends_on": ["collect"], "expects": "regex:^[0-9]+$"},
+    {"id": "optional-lint", "type": "shell", "command": "echo 'lint not configured' >&2; exit 3", "remediation": "skip"}
+  ]
+}
