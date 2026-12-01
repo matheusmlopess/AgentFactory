@@ -8,6 +8,8 @@
   run-record contract. The CRAFT conformance fixtures are vendored in `src/tests/fixtures/craft/` and tested.
 
 ### Fixed
+- The agent registry in README and the briefs links to the first doc an agent lists in `resources.docs` that
+  exists, and omits the link when there is none, instead of a `docs/CLAUDE.md` that usually doesn't exist (#198).
 - `orchestrate validate` / `run` reject a canonical plan of an unknown version (`craft-plan/9.9`) instead of reading
   it as an af-workflow. The CRAFT plan fixtures are vendored in `src/tests/fixtures/craft/` and tested.
 - `orchestrate run --dry-run` no longer calls the supervisor agent: a step that fails in a dry run (policy
