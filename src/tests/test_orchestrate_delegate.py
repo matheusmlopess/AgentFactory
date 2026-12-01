@@ -155,6 +155,19 @@ def test_dry_run_does_not_call_the_supervisor(supervised):
     assert calls() == []
 
 
+def test_dry_run_does_not_escalate_to_the_supervisor(supervised):
+    """A step that fails in a dry run (here: output fails `expects`) must not re-plan through the supervisor."""
+    project, set_replies, calls = supervised
+    set_replies([{"id": "fixed", "agent": "fake", "prompt": "do it another way"}])
+    wf = _wf(
+        WorkflowStep(id="check", command="echo hi", expects="regex:^NEVER$", remediation="escalate"),
+        WorkflowStep(id="ship", command="true"),
+    )
+    result = run_workflow(wf, project_root=project, dry_run=True)
+    assert calls() == []
+    assert result.statuses["check"] == "failed" and not result.ok
+
+
 def test_disabled_supervisor_fails_the_step(supervised):
     project, _, calls = supervised
     cfg_path = project / ".ai" / "config" / "orchestration.json"
