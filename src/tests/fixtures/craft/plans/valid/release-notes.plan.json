@@ -1,0 +1,49 @@
+{
+  "version": "craft-plan/0.1",
+  "name": "release-notes",
+  "description": "Collect the changelog and summarize it.",
+  "mode": "sequential",
+  "x-studio": {
+    "nodes": {
+      "collect": {
+        "x": 40,
+        "y": 80
+      },
+      "summarize": {
+        "x": 260,
+        "y": 80
+      }
+    }
+  },
+  "x-af": {
+    "version": "2.1.0"
+  },
+  "steps": [
+    {
+      "id": "collect",
+      "type": "shell",
+      "command": "echo changelog",
+      "remediation": "retry",
+      "max_retries": 2
+    },
+    {
+      "id": "summarize",
+      "type": "agent",
+      "agent": "agy",
+      "provider": "cli",
+      "model": "gemini-3-pro",
+      "prompt": "Summarize: {steps.collect.stdout}",
+      "depends_on": [
+        "collect"
+      ],
+      "expects": "nonempty",
+      "x-studio-color": "teal"
+    },
+    {
+      "id": "sdk-review",
+      "type": "agent",
+      "provider": "anthropic",
+      "prompt": "Review the summary"
+    }
+  ]
+}

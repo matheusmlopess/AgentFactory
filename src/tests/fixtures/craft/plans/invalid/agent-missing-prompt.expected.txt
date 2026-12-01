@@ -1,0 +1,1 @@
+step 'a': agent step requires 'prompt'

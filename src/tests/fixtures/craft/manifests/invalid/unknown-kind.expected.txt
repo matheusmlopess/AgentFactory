@@ -1,0 +1,1 @@
+$.kind: 'robot' not in ['agent', 'twin', 'skill-pack']
