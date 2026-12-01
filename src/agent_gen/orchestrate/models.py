@@ -381,6 +381,10 @@ def validate_workflow_data(data: Any) -> list[str]:
 
 def _from_any_dialect(data: dict) -> Workflow:
     """A canonical plan (version craft-plan/0.1, ADR 0002) or AgentFactory's own af-workflow format."""
-    from .canonical import from_canonical, is_canonical
+    from .canonical import FORMAT, from_canonical, is_canonical
 
+    version = data.get("version")
+    if isinstance(version, str) and version.startswith("craft-plan/") and version != FORMAT:
+        # A canonical plan of a version this release can't read: refuse it instead of reading it as af-workflow.
+        raise ValueError(f"unsupported version '{version}' (expected {FORMAT})")
     return from_canonical(data) if is_canonical(data) else Workflow.from_dict(data)
