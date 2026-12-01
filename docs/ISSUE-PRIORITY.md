@@ -1,7 +1,7 @@
 # Issue Priority Report
 <!-- version: 1.0.0 -->
 <!-- generated: 2026-12-01 13:43 UTC -->
-<!-- open-issues: 36 -->
+<!-- open-issues: 35 -->
 
 Living priority matrix — regenerated automatically on every push to `main`.
 Priority and effort come from the `p0`–`p3` and `size:S|M|L` labels.
@@ -13,7 +13,7 @@ Source: `.ai/scripts/generate-priority-report.py`  |  Spec: `docs/ISSUE-PRIORITY
   ┌──────────────────┬───────────────────────────────────────────┐
   │  Track           │  Issues                                    │
   ├──────────────────┼───────────────────────────────────────────┤
-  │  Harness / CLI   │  #137  #138  #139  #145  #147  #148  #149  #150  #151  #152  #153  #154  #155  #156  #157  #158  #159  #160  #161  #162  #163  #164  #165  #166  #167  #168  #169  #170  #171  #172  #173  #178  #198│
+  │  Harness / CLI   │  #137  #138  #139  #145  #147  #148  #149  #150  #151  #152  #153  #154  #155  #156  #157  #158  #159  #160  #161  #162  #163  #164  #165  #166  #167  #168  #169  #170  #171  #172  #173  #178│
   │  Webapp / UI     │                                             │
   │  Platform Core   │  #192  #203                                 │
   │  Platform Upper  │  #200                                       │
@@ -58,7 +58,6 @@ Source: `.ai/scripts/generate-priority-report.py`  |  Spec: `docs/ISSUE-PRIORITY
   #173    —                         —                         [Gemini] Tracking issue for Gemini adapter al
   #178    #139                      —                         Umbrella(cli): SKILL.md frontmatter parsing +
   #192    —                         —                         api: production readiness (database, containe
-  #198    —                         —                         fix(brief): agent registry links point to doc
   #200    —                         —                         spike: shared Rust contracts core (validation
   #203    —                         —                         ops: deploy the API (api.agentfactory.dev)
 ```
@@ -103,7 +102,6 @@ Source: `.ai/scripts/generate-priority-report.py`  |  Spec: `docs/ISSUE-PRIORITY
   #171    p3   medium    Harness / CLI     —                     [Gemini] Update Gemini docs and tests to the 
   #172    p3   small     Harness / CLI     —                     [Codex] Tracking issue for Codex adapter alig
   #173    p3   medium    Harness / CLI     —                     [Gemini] Tracking issue for Gemini adapter al
-  #198    p3   small     Harness / CLI     —                     fix(brief): agent registry links point to doc
   #200    p3   large     Platform Upper    —                     spike: shared Rust contracts core (validation
 ```
 
