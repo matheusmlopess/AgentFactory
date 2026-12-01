@@ -1,0 +1,20 @@
+[package]
+name = "craft-contracts"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+description = "CRAFT contract validation (craft-plan/0.1, craft-run/0.1) shared by AgentFactory (PyO3) and the webapp (WASM)"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+wasm = ["dep:wasm-bindgen"]
+python = ["dep:pyo3"]
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+wasm-bindgen = { version = "0.2", optional = true }
+pyo3 = { version = "0.22", features = ["extension-module", "abi3-py311"], optional = true }

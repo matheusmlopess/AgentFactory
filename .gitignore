@@ -45,3 +45,7 @@ data/
 .ai/config/user.json
 # - filelock files from manifest writes
 *.json.lock
+
+# Rust (crates/*)
+crates/*/target/
+crates/*/pkg/
