@@ -274,6 +274,12 @@ class SequentialExecutor(BaseExecutor):
                 step_index += 1
                 continue
 
+            if policy == "escalate" and self.dry_run:
+                # A dry run must never start an agent: re-planning calls the supervisor for real (_planner).
+                logger.info("orchestrate: dry run — escalate of step=%s is not planned", step.id)
+                result.statuses[step.id] = StepStatus.FAILED.value
+                break
+
             if policy == "escalate":
                 if remediation_round >= max_rounds:
                     logger.error(

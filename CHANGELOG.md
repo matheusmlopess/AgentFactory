@@ -3,9 +3,15 @@
 
 ## [Unreleased]
 
+### Changed
+- Run records carry `"format": "craft-run/0.1"` (`run.json` and `orchestrate run --json`), the shared CRAFT
+  run-record contract. The CRAFT conformance fixtures are vendored in `src/tests/fixtures/craft/` and tested.
+
 ### Fixed
 - `orchestrate validate` / `run` reject a canonical plan of an unknown version (`craft-plan/9.9`) instead of reading
   it as an af-workflow. The CRAFT plan fixtures are vendored in `src/tests/fixtures/craft/` and tested.
+- `orchestrate run --dry-run` no longer calls the supervisor agent: a step that fails in a dry run (policy
+  refusal or failed `expects`) with `remediation: escalate` is marked failed instead of re-planned.
 
 ## [v0.5.0] - 2026-11-26
 
