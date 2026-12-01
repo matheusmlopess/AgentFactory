@@ -3,6 +3,10 @@
 
 ## [Unreleased]
 
+### Fixed
+- `orchestrate run --dry-run` no longer calls the supervisor agent: a step that fails in a dry run (policy
+  refusal or failed `expects`) with `remediation: escalate` is marked failed instead of re-planned.
+
 ## [v0.5.0] - 2026-11-26
 
 Highlights: the `orchestrate` track is complete (milestone `0.5.0 orchestrate`).
