@@ -3,6 +3,10 @@
 
 ## [Unreleased]
 
+### Changed
+- Run records carry `"format": "craft-run/0.1"` (`run.json` and `orchestrate run --json`), the shared CRAFT
+  run-record contract. The CRAFT conformance fixtures are vendored in `src/tests/fixtures/craft/` and tested.
+
 ## [v0.5.0] - 2026-11-26
 
 Highlights: the `orchestrate` track is complete (milestone `0.5.0 orchestrate`).

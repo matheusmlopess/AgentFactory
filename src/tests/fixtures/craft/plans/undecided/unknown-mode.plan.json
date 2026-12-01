@@ -1,0 +1,12 @@
+{
+  "version": "craft-plan/0.1",
+  "name": "bad",
+  "mode": "parallel",
+  "steps": [
+    {
+      "id": "a",
+      "type": "shell",
+      "command": "echo a"
+    }
+  ]
+}

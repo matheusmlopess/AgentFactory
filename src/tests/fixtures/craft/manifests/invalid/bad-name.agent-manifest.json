@@ -1,0 +1,14 @@
+{
+  "name": "../escape",
+  "version": "1.0.0",
+  "description": "Sample unit for the conformance fixtures",
+  "kind": "agent",
+  "contracts_version": "0.2.0",
+  "resources": {
+    "skills": [],
+    "commands": [],
+    "orchestration": [
+      "release-notes-shell.plan.json"
+    ]
+  }
+}

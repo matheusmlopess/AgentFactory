@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://craft.local/contracts/orchestration-run.schema.json",
+  "title": "Canonical CRAFT orchestration run record (craft-run/0.1)",
+  "description": "What `agentfactory-gen orchestrate run` writes to <evidence.dir>/<UTC-ts>-<workflow>/run.json and prints with --json (the two are identical). Owner: AgentFactory (ADR 0005). A paused checkpoint run writes the same record with paused_at set; state.json is internal to --resume and not part of this contract. Step output files (steps/<id>-<attempt>.stdout|stderr) are not part of the contract; evidence[].stdout/stderr carry the output inline. Exit codes in evidence[].exit_code: 0 ok, 124 timed out, 125 output failed `expects` (or a provider error), 126 refused by contract policy, 127 agent CLI not found; any other value is the command's own exit code. Readers accept a record without `format` as the AgentFactory 0.5.0 shape for one release.",
+  "type": "object",
+  "required": ["format", "run_id", "workflow_name", "mode", "ok", "started_at", "statuses", "evidence"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "craft-run/0.1", "type": "string" },
+    "run_id": { "type": "string", "pattern": "^run-[0-9a-f]{6,}$" },
+    "workflow_name": { "type": "string" },
+    "workflow_id": { "type": "string" },
+    "mode": { "type": "string", "enum": ["sequential", "dag", "checkpoint"] },
+    "ok": { "type": "boolean" },
+    "started_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T" },
+    "finished_at": { "type": ["string", "null"] },
+    "statuses": {
+      "type": "object",
+      "description": "step id → status",
+      "additionalProperties": { "type": "string", "enum": ["pending", "success", "failed", "skipped", "blocked"] }
+    },
+    "evidence": {
+      "type": "array",
+      "description": "one entry per step attempt, in execution order; delegate/escalate planner calls use step_id '<step>.plan'",
+      "items": {
+        "type": "object",
+        "required": ["step_id", "command", "exit_code", "stdout", "stderr", "timestamp", "attempt"],
+        "additionalProperties": false,
+        "properties": {
+          "step_id": { "type": "string" },
+          "command": { "type": "string" },
+          "exit_code": { "type": "integer" },
+          "stdout": { "type": "string" },
+          "stderr": { "type": "string" },
+          "timestamp": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T" },
+          "attempt": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "workflow_snapshot": {
+      "type": "object",
+      "description": "the workflow as it ran (after delegate/escalate splices), in AgentFactory's internal shape; informational in 0.1, may become craft-plan/0.1 in a later version"
+    },
+    "paused_at": { "type": ["string", "null"], "description": "id of the step a checkpoint run paused before; null when the run finished" }
+  }
+}

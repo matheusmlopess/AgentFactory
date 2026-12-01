@@ -78,7 +78,12 @@ and asks before installing them (`--allow-scripts` skips the question, `--dry-ru
 
 Every attempt writes `steps/<id>-<attempt>.stdout|stderr`, and each run writes `run.json`. Exit codes: `0` OK,
 `1` failed, `3` paused (checkpoint). Step-level codes in the evidence: `124` timeout, `125` `expects` or a
-provider error, `126` refused by policy.
+provider error, `126` refused by policy, `127` agent CLI not found.
+
+`run.json` (and `orchestrate run --json`, which prints the same record) follows the shared CRAFT run-record
+contract `craft-run/0.1` and says so in its `"format"` field. A paused checkpoint run writes `run.json` too, with
+`paused_at` set; `state.json` is internal to `--resume`. Readers should accept a record without `format` as the
+0.5.0 shape for one release.
 
 ## Live checks
 
