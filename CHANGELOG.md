@@ -3,6 +3,10 @@
 
 ## [Unreleased]
 
+### Fixed
+- The agent registry in README and the briefs links to the first doc an agent lists in `resources.docs` that
+  exists, and omits the link when there is none, instead of a `docs/CLAUDE.md` that usually doesn't exist (#198).
+
 ## [v0.5.0] - 2026-11-26
 
 Highlights: the `orchestrate` track is complete (milestone `0.5.0 orchestrate`).

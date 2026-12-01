@@ -26,6 +26,19 @@ from .safety import _sanitize_for_markdown
 logger = logging.getLogger(__name__)
 
 
+def _first_existing_doc(project_path: Path, agent: str, docs: object) -> str | None:
+    """The first entry of an agent's `resources.docs` that exists on disk (#198); None when there is none."""
+    if not isinstance(docs, list):
+        return None
+    agent_dir = (project_path / HARNESS_ROOT / "agents" / agent).resolve()
+    for rel in docs:
+        if not isinstance(rel, str) or not rel or rel.startswith("/") or ".." in Path(rel).parts:
+            continue
+        if (agent_dir / rel).is_file():
+            return rel
+    return None
+
+
 class HarnessMixin(LibrarianBase):
     """Compiled adapter briefs, AgentFactory.md, root symlinks and adapter wiring."""
 
@@ -55,9 +68,9 @@ class HarnessMixin(LibrarianBase):
                 for name, data in sorted(agents.items()):
                     desc = _sanitize_for_markdown(data.get("description", "No description provided."))
                     safe_name = re.sub(r"[^\w\-]", "-", str(name)).strip("-")
-                    agent_registry_lines.append(
-                        f"- **{safe_name}**: {desc} (See: `{HARNESS_ROOT}/agents/{safe_name}/docs/CLAUDE.md`)"
-                    )
+                    doc = _first_existing_doc(project_path, safe_name, data.get("resources", {}).get("docs", []))
+                    see = f" (See: `{HARNESS_ROOT}/agents/{safe_name}/{doc}`)" if doc else ""
+                    agent_registry_lines.append(f"- **{safe_name}**: {desc}{see}")
             agent_registry_lines.append("<!-- @agent-registry:end -->")
             agent_registry_text = "\n".join(agent_registry_lines)
 
