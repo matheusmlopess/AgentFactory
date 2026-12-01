@@ -3,6 +3,11 @@
 
 ## [Unreleased]
 
+### Added
+- Canonical plans (`craft-plan/*`) are validated by the Rust core `craft_contracts` when it is installed, on both
+  `orchestrate validate` and loading; the Python checks stay as the fallback. `AGENTFACTORY_CONTRACTS=auto|rust|python`
+  picks the backend and `orchestrate validate` names it (CRAFT ADR 0006, Rust R1).
+
 ### Changed
 - Run records carry `"format": "craft-run/0.1"` (`run.json` and `orchestrate run --json`), the shared CRAFT
   run-record contract. The CRAFT conformance fixtures are vendored in `src/tests/fixtures/craft/` and tested.

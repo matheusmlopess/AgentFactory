@@ -88,7 +88,11 @@ def canonical_issues(data: Any) -> list[str]:
 
 def from_canonical(data: dict) -> Workflow:
     """Build a Workflow from a canonical plan; raises ValueError listing every schema problem."""
-    issues = canonical_issues(data)
+    from .rust_core import plan_issues
+
+    issues = plan_issues(data)  # the shared Rust core when installed (CRAFT ADR 0006), else the Python checks
+    if issues is None:
+        issues = canonical_issues(data)
     if issues:
         raise ValueError("invalid craft-plan/0.1: " + "; ".join(issues))
     root_ext = {k: v for k, v in data.items() if _is_ext(k)}
