@@ -33,6 +33,7 @@ REMEDIATION_POLICIES = ("retry", "escalate", "skip", "abort")
 # Synthetic exit codes (never produced by the child process itself)
 EXIT_TIMEOUT = 124  # POSIX timeout convention (ported)
 EXIT_EXPECTS_FAILED = 125  # output failed the step's `expects` validation
+RUN_FORMAT = "craft-run/0.1"  # run-record contract (CRAFT ADR 0005): run.json and `orchestrate run --json`
 # (also used for empty-output / provider-error agent responses)
 
 _TEMPLATE_RE = re.compile(r"\{steps\.([\w./-]+)\.(stdout|stderr|exit_code)\}")
@@ -284,6 +285,7 @@ class RunResult:
 
     def to_dict(self) -> dict:
         return {
+            "format": RUN_FORMAT,
             "run_id": self.run_id,
             "workflow_name": self.workflow_name,
             "workflow_id": self.workflow_id,

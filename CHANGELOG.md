@@ -3,6 +3,10 @@
 
 ## [Unreleased]
 
+### Changed
+- Run records carry `"format": "craft-run/0.1"` (`run.json` and `orchestrate run --json`), the shared CRAFT
+  run-record contract. The CRAFT conformance fixtures are vendored in `src/tests/fixtures/craft/` and tested.
+
 ### Fixed
 - `orchestrate run --dry-run` no longer calls the supervisor agent: a step that fails in a dry run (policy
   refusal or failed `expects`) with `remediation: escalate` is marked failed instead of re-planned.

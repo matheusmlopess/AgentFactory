@@ -1,0 +1,99 @@
+{
+  "format": "craft-run/0.1",
+  "run_id": "run-a76308ab3f07",
+  "workflow_name": "release-notes-shell",
+  "workflow_id": "wf-d49a7581d986",
+  "mode": "checkpoint",
+  "ok": false,
+  "started_at": "2026-11-30T15:16:30.582639+00:00",
+  "finished_at": "2026-11-30T15:16:30.643461+00:00",
+  "statuses": {
+    "collect": "success",
+    "count": "pending",
+    "optional-lint": "pending"
+  },
+  "evidence": [
+    {
+      "step_id": "collect",
+      "command": "echo 'v0.5.0: orchestrate dag, checkpoint, delegate'",
+      "exit_code": 0,
+      "stdout": "v0.5.0: orchestrate dag, checkpoint, delegate\n",
+      "stderr": "",
+      "timestamp": "2026-11-30T15:16:30.582695+00:00",
+      "attempt": 1
+    }
+  ],
+  "workflow_snapshot": {
+    "name": "release-notes-shell",
+    "version": "1.0.0",
+    "description": "Shell-only sample: collect, count, and an optional step that fails and is skipped.",
+    "mode": "sequential",
+    "workflow_id": "wf-d49a7581d986",
+    "created_at": "2026-11-30T15:16:30.581567+00:00",
+    "steps": [
+      {
+        "id": "collect",
+        "seq": 10,
+        "type": "shell",
+        "command": "echo 'v0.5.0: orchestrate dag, checkpoint, delegate'",
+        "agent": "",
+        "prompt": "",
+        "description": "",
+        "expects": "nonempty",
+        "security_clearance": "approved",
+        "remediation": "escalate",
+        "max_retries": 1,
+        "timeout_seconds": 300,
+        "depends_on": [],
+        "evidence_capture": {
+          "stdout": true,
+          "stderr": true,
+          "exit_code": true
+        }
+      },
+      {
+        "id": "count",
+        "seq": 20,
+        "type": "shell",
+        "command": "echo 3",
+        "agent": "",
+        "prompt": "",
+        "description": "",
+        "expects": "regex:^[0-9]+$",
+        "security_clearance": "approved",
+        "remediation": "escalate",
+        "max_retries": 1,
+        "timeout_seconds": 300,
+        "depends_on": [
+          "collect"
+        ],
+        "evidence_capture": {
+          "stdout": true,
+          "stderr": true,
+          "exit_code": true
+        }
+      },
+      {
+        "id": "optional-lint",
+        "seq": 30,
+        "type": "shell",
+        "command": "echo 'lint not configured' >&2; exit 3",
+        "agent": "",
+        "prompt": "",
+        "description": "",
+        "expects": "",
+        "security_clearance": "approved",
+        "remediation": "skip",
+        "max_retries": 1,
+        "timeout_seconds": 300,
+        "depends_on": [],
+        "evidence_capture": {
+          "stdout": true,
+          "stderr": true,
+          "exit_code": true
+        }
+      }
+    ]
+  },
+  "paused_at": "count"
+}
