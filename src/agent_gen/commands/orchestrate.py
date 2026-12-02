@@ -249,7 +249,11 @@ def _dialect_of(path: Path) -> str:
         data = json.loads(path.read_text(encoding="utf-8")) if path.suffix == ".json" else None
     except (OSError, ValueError):
         data = None
-    return FORMAT if is_canonical(data) else "af-workflow"
+    if not is_canonical(data):
+        return "af-workflow"
+    from ..orchestrate.rust_core import backend
+
+    return f"{FORMAT}, checked by {backend()}"
 
 
 @orchestrate_group.command("convert")

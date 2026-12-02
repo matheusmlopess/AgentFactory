@@ -2,10 +2,10 @@ name: Rust (craft-contracts)
 
 on:
   pull_request:
-    paths: ["crates/**", "src/tests/fixtures/craft/**", "src/tests/test_craft_contracts_parity.py", ".github/workflows/rust.yml"]
+    paths: ["crates/**", "src/tests/fixtures/craft/**", "src/tests/test_craft_contracts_parity.py", "src/tests/test_rust_core.py", "src/agent_gen/orchestrate/**", ".github/workflows/rust.yml"]
   push:
     branches: [main]
-    paths: ["crates/**", "src/tests/fixtures/craft/**"]
+    paths: ["crates/**", "src/tests/fixtures/craft/**", "src/agent_gen/orchestrate/**"]
 
 permissions:
   contents: read
@@ -41,4 +41,4 @@ jobs:
           python -m pip install maturin -e "../..[dev]"
           maturin build --release --out dist
           python -m pip install dist/*.whl
-          cd ../.. && python -m pytest -q --no-cov src/tests/test_craft_contracts_parity.py
+          cd ../.. && python -m pytest -q --no-cov src/tests/test_craft_contracts_parity.py src/tests/test_rust_core.py src/tests/test_orchestrate_canonical.py

@@ -27,6 +27,12 @@ A workflow argument is a path, a bare name (`.ai/orchestration/workflows/<name>.
 
 `orchestrate convert <wf> --to canonical|af [-o FILE]` converts between the two JSON dialects.
 
+Canonical plans are checked by the shared Rust core `craft_contracts` (`crates/craft-contracts`, also used by the
+webapp as WebAssembly) when its wheel is installed, and by the same checks in Python otherwise. `orchestrate validate`
+prints which one ran (`checked by rust|python`). `AGENTFACTORY_CONTRACTS=auto|rust|python` picks it (`rust` fails when
+the module is missing). Install it from the release's `craft_contracts-*.whl` or with
+`maturin develop -m crates/craft-contracts/Cargo.toml`.
+
 ```json
 { "name": "release", "mode": "dag",
   "steps": [

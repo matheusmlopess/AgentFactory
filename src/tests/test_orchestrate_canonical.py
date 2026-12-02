@@ -149,7 +149,7 @@ def test_cli_validate_list_run_and_convert_a_canonical_plan(tmp_path):
     pr = ["--project-root", str(project)]
     r = runner.invoke(cli, ["orchestrate", "validate", "notes", *pr])
     assert r.exit_code == 0, r.output
-    assert f"({FORMAT})" in r.output
+    assert f"({FORMAT}, checked by " in r.output
     assert "notes" in runner.invoke(cli, ["orchestrate", "list", *pr]).output
     r = runner.invoke(cli, ["orchestrate", "run", "notes", "--dry-run", *pr])
     assert r.exit_code == 0, r.output
