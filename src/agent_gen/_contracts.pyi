@@ -1,0 +1,6 @@
+# Type stub for the Rust extension built from crates/craft-contracts (feature `python`, maturin).
+PLAN_FORMAT: str
+RUN_FORMAT: str
+
+def validate_plan(json: str) -> list[str]: ...
+def validate_run(json: str) -> list[str]: ...

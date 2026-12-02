@@ -1,5 +1,5 @@
 # AgentFactory
-<!-- version: 2.12.0 -->
+<!-- version: 2.13.0 -->
 
 A Python CLI (`agentfactory-gen`) for building, packaging, and deploying AI agents
 as portable, framework-agnostic units. The web platform lives at
@@ -71,9 +71,11 @@ pipx install agentfactory-gen               # alternative
 pipx upgrade agentfactory-gen
 ```
 
-Inside a virtual environment, `pip install agentfactory-gen` works as usual.
+Inside a virtual environment, `pip install agentfactory-gen` works as usual. Wheels exist for Linux (x86_64,
+aarch64), macOS and Windows x64; on other platforms pip builds from source, which needs Rust (below).
 
-From source, for contributors:
+From source, for contributors. Building from source needs a Rust toolchain (https://rustup.rs, Rust 1.85+): the package compiles its Rust core
+(`crates/craft-contracts`) on install.
 
 ```bash
 git clone https://github.com/matheusmlopess/AgentFactory.git

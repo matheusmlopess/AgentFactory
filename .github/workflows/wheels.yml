@@ -1,12 +1,13 @@
-name: craft-contracts wheels
+name: Wheels
 
-# Python wheels of the Rust core (crates/craft-contracts, CRAFT ADR 0006 R1) for every platform pip installs on.
-# abi3-py311: one wheel per platform covers Python 3.11+. Runs on PRs that touch the crate, by hand, and from
-# release.yml, which attaches the wheels to the GitHub release.
+# agentfactory-gen wheels with the Rust core compiled in (agent_gen._contracts from crates/craft-contracts, CRAFT ADR
+# 0006 R2) for every platform pip installs on, plus the sdist (building it needs a Rust toolchain). abi3-py311: one
+# wheel per platform covers Python 3.11+. Runs on PRs that touch the build, by hand, and from release.yml, which
+# attaches everything to the GitHub release and publishes it to PyPI.
 
 on:
   pull_request:
-    paths: ["crates/**", ".github/workflows/craft-contracts-wheels.yml"]
+    paths: ["crates/**", "pyproject.toml", "src/agent_gen/orchestrate/rust_core.py", ".github/workflows/wheels.yml"]
   workflow_dispatch:
   workflow_call:
 
@@ -35,7 +36,6 @@ jobs:
       - name: Build wheel
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
         with:
-          working-directory: crates/craft-contracts
           target: ${{ matrix.target }}
           manylinux: auto
           args: --release --out dist
@@ -44,21 +44,24 @@ jobs:
         if: matrix.test
         shell: bash
         run: |
-          python -m pip install --no-index --find-links crates/craft-contracts/dist craft-contracts
-          python - <<'PY'
-          import json, pathlib, craft_contracts as cc
-          root = pathlib.Path("src/tests/fixtures/craft/plans")
-          for p in sorted(root.glob("*/*.plan.json")):
-              issues = cc.validate_plan(p.read_text())
+          python -m pip install dist/*.whl  # this build, not the PyPI release of the same version
+          agentfactory-gen --version
+          cd "$RUNNER_TEMP"  # import the installed package, not ./src
+          python - "$GITHUB_WORKSPACE/src/tests/fixtures/craft/plans" <<'PY'
+          import json, pathlib, sys
+          from agent_gen.orchestrate import validate_workflow_data
+          from agent_gen.orchestrate.rust_core import core
+          for p in sorted(pathlib.Path(sys.argv[1]).glob("*/*.plan.json")):
+              issues = validate_workflow_data(json.loads(p.read_text()))
               if p.parent.name == "valid" and issues or p.parent.name == "invalid" and not issues:
                   raise SystemExit(f"{p}: {issues}")
-          print(cc.PLAN_FORMAT, cc.RUN_FORMAT, "ok")
+          print(core().__file__, core().PLAN_FORMAT, "ok")
           PY
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: craft-contracts-wheel-${{ matrix.name }}
-          path: crates/craft-contracts/dist/*.whl
+          name: dist-wheel-${{ matrix.name }}
+          path: dist/*.whl
 
   sdist:
     name: Source distribution
@@ -69,11 +72,10 @@ jobs:
       - name: Build sdist
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
         with:
-          working-directory: crates/craft-contracts
           command: sdist
           args: --out dist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: craft-contracts-sdist
-          path: crates/craft-contracts/dist/*.tar.gz
+          name: dist-sdist
+          path: dist/*.tar.gz

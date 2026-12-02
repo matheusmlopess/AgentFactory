@@ -9,9 +9,10 @@ from click.testing import CliRunner
 
 from agent_gen.cli import cli
 from agent_gen.orchestrate import Workflow, load_workflow, run_workflow, validate_workflow_data
-from agent_gen.orchestrate.canonical import FORMAT, canonical_issues, from_canonical, to_canonical
+from agent_gen.orchestrate.canonical import FORMAT, from_canonical, to_canonical
 from agent_gen.orchestrate.executors import EXIT_POLICY_BLOCKED
 from agent_gen.orchestrate.runners import CliAgentRunner
+from agent_gen.orchestrate.rust_core import plan_issues
 
 SAMPLE = {
     "version": FORMAT,
@@ -88,7 +89,7 @@ def test_af_workflow_to_canonical_and_back():
 def test_schema_problems_are_reported(mutate, expected):
     plan = copy.deepcopy(SAMPLE)
     mutate(plan)
-    assert any(expected in issue for issue in canonical_issues(plan)), canonical_issues(plan)
+    assert any(expected in issue for issue in plan_issues(plan)), plan_issues(plan)
     with pytest.raises(ValueError):
         from_canonical(plan)
 
@@ -149,7 +150,7 @@ def test_cli_validate_list_run_and_convert_a_canonical_plan(tmp_path):
     pr = ["--project-root", str(project)]
     r = runner.invoke(cli, ["orchestrate", "validate", "notes", *pr])
     assert r.exit_code == 0, r.output
-    assert f"({FORMAT}, checked by " in r.output
+    assert f"({FORMAT})" in r.output
     assert "notes" in runner.invoke(cli, ["orchestrate", "list", *pr]).output
     r = runner.invoke(cli, ["orchestrate", "run", "notes", "--dry-run", *pr])
     assert r.exit_code == 0, r.output

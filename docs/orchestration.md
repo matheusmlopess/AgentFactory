@@ -1,5 +1,5 @@
 # Orchestration guide
-<!-- version: 1.0.1 -->
+<!-- version: 1.0.2 -->
 
 `agentfactory-gen orchestrate` runs **workflows**: ordered or parallel steps executed by shell commands and CLI
 agents (claude, codex, agy), with evidence for every step. Design notes: `docs/DECISIONS-ORCHESTRATION.md`.
@@ -27,11 +27,9 @@ A workflow argument is a path, a bare name (`.ai/orchestration/workflows/<name>.
 
 `orchestrate convert <wf> --to canonical|af [-o FILE]` converts between the two JSON dialects.
 
-Canonical plans are checked by the shared Rust core `craft_contracts` (`crates/craft-contracts`, also used by the
-webapp as WebAssembly) when its wheel is installed, and by the same checks in Python otherwise. `orchestrate validate`
-prints which one ran (`checked by rust|python`). `AGENTFACTORY_CONTRACTS=auto|rust|python` picks it (`rust` fails when
-the module is missing). Install it from the GitHub release's `craft_contracts-*.whl` (it is not on PyPI) or with
-`maturin develop -m crates/craft-contracts/Cargo.toml`.
+Canonical plans are checked by the shared Rust core (`crates/craft-contracts`, also used by the webapp as
+WebAssembly), which is compiled into agentfactory-gen as `agent_gen._contracts`. There is no Python copy of these
+checks; a source checkout builds the core with `pip install -e .` (needs a Rust toolchain).
 
 ```json
 { "name": "release", "mode": "dag",

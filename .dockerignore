@@ -9,3 +9,5 @@ data
 *.db
 .env
 .ai/memory/orchestration-runs
+crates/*/target
+src/agent_gen/_contracts*.so

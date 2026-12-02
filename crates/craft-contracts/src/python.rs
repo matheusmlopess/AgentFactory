@@ -1,4 +1,5 @@
-//! Python module `craft_contracts` for AgentFactory (`maturin build`, feature `python`).
+//! Python extension `agent_gen._contracts`, compiled into the agentfactory-gen wheel (root `pyproject.toml`,
+//! maturin, feature `python`; CRAFT ADR 0006 R2).
 
 use pyo3::prelude::*;
 
@@ -15,7 +16,8 @@ fn validate_run(json: &str) -> Vec<String> {
 }
 
 #[pymodule]
-fn craft_contracts(m: &Bound<'_, PyModule>) -> PyResult<()> {
+#[pyo3(name = "_contracts")]
+fn contracts_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(validate_plan, m)?)?;
     m.add_function(wrap_pyfunction!(validate_run, m)?)?;
     m.add("PLAN_FORMAT", crate::PLAN_FORMAT)?;
