@@ -1,0 +1,79 @@
+name: craft-contracts wheels
+
+# Python wheels of the Rust core (crates/craft-contracts, CRAFT ADR 0006 R1) for every platform pip installs on.
+# abi3-py311: one wheel per platform covers Python 3.11+. Runs on PRs that touch the crate, by hand, and from
+# release.yml, which attaches the wheels to the GitHub release.
+
+on:
+  pull_request:
+    paths: ["crates/**", ".github/workflows/craft-contracts-wheels.yml"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  wheel:
+    name: Wheel (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-latest, target: x86_64, test: true }
+          - { name: linux-aarch64, os: ubuntu-latest, target: aarch64, test: false }
+          - { name: macos-universal2, os: macos-latest, target: universal2-apple-darwin, test: true }
+          - { name: windows-x64, os: windows-latest, target: x64, test: true }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Build wheel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          working-directory: crates/craft-contracts
+          target: ${{ matrix.target }}
+          manylinux: auto
+          args: --release --out dist
+
+      - name: Install the wheel and check it validates the CRAFT fixtures
+        if: matrix.test
+        shell: bash
+        run: |
+          python -m pip install --no-index --find-links crates/craft-contracts/dist craft-contracts
+          python - <<'PY'
+          import json, pathlib, craft_contracts as cc
+          root = pathlib.Path("src/tests/fixtures/craft/plans")
+          for p in sorted(root.glob("*/*.plan.json")):
+              issues = cc.validate_plan(p.read_text())
+              if p.parent.name == "valid" and issues or p.parent.name == "invalid" and not issues:
+                  raise SystemExit(f"{p}: {issues}")
+          print(cc.PLAN_FORMAT, cc.RUN_FORMAT, "ok")
+          PY
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: craft-contracts-wheel-${{ matrix.name }}
+          path: crates/craft-contracts/dist/*.whl
+
+  sdist:
+    name: Source distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build sdist
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          working-directory: crates/craft-contracts
+          command: sdist
+          args: --out dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: craft-contracts-sdist
+          path: crates/craft-contracts/dist/*.tar.gz
