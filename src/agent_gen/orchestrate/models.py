@@ -366,18 +366,11 @@ def validate_workflow_data(data: Any) -> list[str]:
     issues: list[str] = []
     if not isinstance(data, dict):
         return ["workflow root must be a JSON object"]
-    from .canonical import canonical_issues, is_canonical
     from .rust_core import plan_issues
 
     version = data.get("version")
     if isinstance(version, str) and version.startswith("craft-plan/"):
-        rust = plan_issues(data)  # the shared Rust core when installed (CRAFT ADR 0006)
-        if rust is not None:
-            return rust
-    if is_canonical(data):
-        issues = canonical_issues(data)
-        if issues:
-            return issues
+        return plan_issues(data)  # canonical plans: the shared Rust core (crates/craft-contracts, CRAFT ADR 0006)
     try:
         _from_any_dialect(data)
     except (ValueError, TypeError) as exc:

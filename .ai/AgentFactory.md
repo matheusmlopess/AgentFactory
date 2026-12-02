@@ -1,5 +1,5 @@
 # CLAUDE.md
-<!-- version: 2.2.0 -->
+<!-- version: 2.3.0 -->
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -9,7 +9,7 @@ AgentFactory is a lightweight Python-based CLI (`agentfactory-gen`) for building
 ## Development Commands
 
 ```bash
-# Install (editable)
+# Install (editable; compiles the Rust core, needs a Rust toolchain; re-run after changing crates/)
 pip install -e .
 
 # Run all tests
@@ -53,7 +53,7 @@ Key constants in `librarian.py`:
 Thin Click wrappers around the Librarian. Commands: `init`, `deploy`, `describe`, `audit`, `wrap`, `retrofit`, `import`, `import-skill`, `uninstall`. The `--from-git` flag on `import` clones a repo, auto-retrofits, stubs skill manifests, and wraps in one step.
 
 ### Rust core (`crates/craft-contracts`)
-Validation of the shared CRAFT contracts (`craft-plan/0.1`, `craft-run/0.1`) in Rust, used by `orchestrate` through PyO3 (`src/agent_gen/orchestrate/rust_core.py`, `AGENTFACTORY_CONTRACTS=auto|rust|python`) and by the webapp as WebAssembly. Run `cargo test` in the crate after changing it; the CRAFT conformance fixtures in `src/tests/fixtures/craft/` are the shared test vectors. Wheels ship on GitHub releases (not PyPI). Plan: CRAFT ADR 0006 (R1 done; R2 moves core modules here).
+Validation of the shared CRAFT contracts (`craft-plan/0.1`, `craft-run/0.1`) in Rust. It is compiled into the package as `agent_gen._contracts` (maturin is the build backend), called through `src/agent_gen/orchestrate/rust_core.py`, and used by the webapp as WebAssembly. There is no Python copy of these checks. Run `cargo test` in the crate after changing it; the CRAFT conformance fixtures in `src/tests/fixtures/craft/` are the shared test vectors. Plan: CRAFT ADR 0006 (R2 in progress: core modules move here).
 
 ### Multi-CLI Harness
 Claude, Codex, and Gemini share the same `.ai/` directory for shared context with no conflicts. Adapter wiring (`_ensure_adapter_wiring`) creates capability symlinks inside each adapter directory.

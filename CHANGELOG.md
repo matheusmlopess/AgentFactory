@@ -1,17 +1,20 @@
 # Changelog
-<!-- version: 2.10.0 -->
+<!-- version: 2.11.0 -->
 
 ## [Unreleased]
 
 ### Added
-- Canonical plans (`craft-plan/*`) are validated by the Rust core `craft_contracts` when it is installed, on both
-  `orchestrate validate` and loading; the Python checks stay as the fallback. `AGENTFACTORY_CONTRACTS=auto|rust|python`
-  picks the backend and `orchestrate validate` names it (CRAFT ADR 0006, Rust R1).
-- Releases attach `craft_contracts` wheels (Linux x86_64/aarch64, macOS universal2, Windows x64; abi3, Python 3.11+)
-  and an sdist built by `.github/workflows/craft-contracts-wheels.yml`, which also runs on PRs that touch `crates/`.
-  PyPI is legacy for this module: the publish job stays off unless `PUBLISH_CRAFT_CONTRACTS=true` (CRAFT ADR 0006, Rust R1).
+- Canonical plans (`craft-plan/*`) are validated by the Rust core (`crates/craft-contracts`, CRAFT ADR 0006), on both
+  `orchestrate validate` and loading. The same crate checks plans and run records in the webapp (WebAssembly).
 
 ### Changed
+- **The Rust core is compiled into agentfactory-gen** (`agent_gen._contracts`, maturin build backend; CRAFT ADR 0006
+  R2). Releases publish one wheel per platform to PyPI and the GitHub release (Linux x86_64/aarch64, macOS universal2,
+  Windows x64; abi3, Python 3.11+), built by `.github/workflows/wheels.yml`. Installing from source (the sdist,
+  `pip install -e .`, `pipx install .`) needs a Rust toolchain. There is no separate `craft_contracts` package.
+- The Python copy of the canonical-plan checks (`canonical_issues`) is gone: the Rust core is the only implementation,
+  and `AGENTFACTORY_CONTRACTS` no longer exists. `orchestrate validate` prints `(craft-plan/0.1)` again.
+- The API image (`Dockerfile.api`) builds the wheel with Rust in its build stage.
 - Run records carry `"format": "craft-run/0.1"` (`run.json` and `orchestrate run --json`), the shared CRAFT
   run-record contract. The CRAFT conformance fixtures are vendored in `src/tests/fixtures/craft/` and tested.
 

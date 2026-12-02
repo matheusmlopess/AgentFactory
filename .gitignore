@@ -49,3 +49,7 @@ data/
 # Rust (crates/*)
 crates/*/target/
 crates/*/pkg/
+
+# Rust core built in place by `pip install -e .` (maturin)
+src/agent_gen/_contracts*.so
+src/agent_gen/_contracts*.pyd

@@ -2,7 +2,7 @@
 name = "craft-contracts"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.85"  # edition-2024 dependencies (hashbrown via serde_json)
 description = "CRAFT contract validation (craft-plan/0.1, craft-run/0.1) shared by AgentFactory (PyO3) and the webapp (WASM)"
 publish = false
 

@@ -1,5 +1,5 @@
 # AgentFactory — Workflow Diagrams
-<!-- version: 1.2.0 -->
+<!-- version: 1.3.0 -->
 
 Architecture, lifecycle, and pipeline diagrams for AgentFactory.
 See [README](../README.md) for installation and quick start.
@@ -257,20 +257,18 @@ flowchart TD
     A(["git tag vX.Y.Z\ngit push origin vX.Y.Z"]) --> B
 
     subgraph release["release.yml"]
-        B["Job: build"] --> C["pip install build"]
-        C --> D["python -m build"]
-        D --> E["Produce dist/ — wheel + sdist"]
+        B["Job: build (wheels.yml)"] --> C["maturin: linux x86_64/aarch64,\nmacOS universal2, windows x64\nRust core compiled in"]
+        C --> D["Check each wheel on the CRAFT fixtures"]
+        D --> E["Produce dist/ — wheels + sdist"]
         E --> F["Upload artifacts to Actions store"]
 
-        T["Job: craft-contracts-wheels\nmaturin: linux x86_64/aarch64,\nmacOS universal2, windows x64 + sdist"] --> G
-        F --> G["Job: github-release\nruns after build + wheels"]
+        F --> G["Job: github-release\nruns after build"]
         G --> H["Extract release notes from CHANGELOG.md"]
-        H --> I["Create GitHub Release\nattach agentfactory-gen + craft_contracts files"]
+        H --> I["Create GitHub Release\nattach wheels + sdist"]
 
         F --> J["Job: pypi-publish\nruns after build"]
         J --> K["OIDC trusted publish\nno token secret needed"]
         K --> L(["Published to PyPI\npypi.org/project/agentfactory-gen"])
-        T -. "PyPI off (legacy)" .-> X(["craft_contracts not on PyPI"])
     end
 
     I --> M([Release visible on GitHub Releases page])

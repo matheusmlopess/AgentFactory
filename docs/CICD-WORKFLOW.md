@@ -1,5 +1,5 @@
 # CI/CD Workflow
-<!-- version: 1.1.0 -->
+<!-- version: 1.2.0 -->
 
 This document explains what CI/CD is, why AgentFactory uses it, and exactly how each workflow file operates.
 
@@ -42,11 +42,11 @@ Developer pushes code
         │
         └─── git tag v*.*.* ──────────► CD pipeline runs
                                              │
-                                        build + craft_contracts wheels
+                                        build: wheels per platform + sdist
                                              │
-                                        GitHub Release (both)
+                                        GitHub Release
                                              │
-                                        publish agentfactory-gen to PyPI
+                                        publish to PyPI
 ```
 
 Branch protection on `dev` enforces that the **"Tests + Coverage"** CI status check must pass before any PR can be merged. Direct commits to `dev` are blocked.
@@ -83,7 +83,7 @@ Runs **after** lint passes, in parallel across two Python versions:
 Each matrix run:
 
 1. **Checks out** the repository
-2. **Installs** the package in editable mode with dev extras: `pip install -e ".[dev]"`  
+2. **Installs** the package in editable mode with dev extras: `pip install -e ".[dev]"` (compiles the Rust core with the runner's preinstalled Rust toolchain)  
    This installs `agentfactory-gen`, `pytest`, `pytest-cov`, and `ruff` as defined in `pyproject.toml`
 3. **Runs the test suite with coverage:**
    ```
@@ -105,53 +105,38 @@ The job is named **"Tests + Coverage (Python X.Y)"**. The branch protection rule
 
 **Trigger:** Any tag matching `v*` pushed to the repository (e.g. `v2.5.0`).
 
-The release pipeline builds two things after the tests pass: the `agentfactory-gen` package (**build**) and the
-`craft_contracts` Rust module (**craft-contracts-wheels**). Both are attached to the GitHub Release; only
-`agentfactory-gen` goes to PyPI.
+The release pipeline builds the `agentfactory-gen` distribution once the tests pass, attaches it to a GitHub Release
+and publishes it to PyPI.
 
 ### Job 1: `build`
 
-```
-python -m build
-```
-
-The [build](https://pypa-build.readthedocs.io/) tool reads `pyproject.toml` and produces two distribution artifacts in `dist/`:
-
-| Artifact | Format | Purpose |
-|---|---|---|
-| `agent_gen-X.Y.Z-py3-none-any.whl` | Wheel | Fast installation via `pip install` |
-| `agent_gen-X.Y.Z.tar.gz` | Source dist (sdist) | Archival and source inspection |
-
-These artifacts are uploaded to the GitHub Actions artifact store so the downstream jobs can download them.
-
-### Job 1b: `craft-contracts-wheels`
-
-Calls the reusable workflow `.github/workflows/craft-contracts-wheels.yml`, which builds the Rust core
-(`crates/craft-contracts`) with [maturin](https://www.maturin.rs/) for four targets and checks each native wheel against
-the CRAFT plan fixtures:
+Calls the reusable workflow `.github/workflows/wheels.yml`. The package has its Rust core compiled in
+(`agent_gen._contracts` from `crates/craft-contracts`, CRAFT ADR 0006 R2), so [maturin](https://www.maturin.rs/) builds
+one wheel per platform and checks each native wheel against the CRAFT plan fixtures:
 
 | Artifact | Target |
 |---|---|
-| `craft_contracts-X.Y.Z-cp311-abi3-manylinux_*_x86_64.whl` | Linux x86_64 |
-| `craft_contracts-X.Y.Z-cp311-abi3-manylinux_*_aarch64.whl` | Linux aarch64 |
-| `craft_contracts-X.Y.Z-cp311-abi3-macosx_*_universal2.whl` | macOS (Intel + Apple silicon) |
-| `craft_contracts-X.Y.Z-cp311-abi3-win_amd64.whl` | Windows x64 |
-| `craft_contracts-X.Y.Z.tar.gz` | sdist (needs a Rust toolchain) |
+| `agentfactory_gen-X.Y.Z-cp311-abi3-manylinux_*_x86_64.whl` | Linux x86_64 |
+| `agentfactory_gen-X.Y.Z-cp311-abi3-manylinux_*_aarch64.whl` | Linux aarch64 |
+| `agentfactory_gen-X.Y.Z-cp311-abi3-macosx_*_universal2.whl` | macOS (Intel + Apple silicon) |
+| `agentfactory_gen-X.Y.Z-cp311-abi3-win_amd64.whl` | Windows x64 |
+| `agentfactory_gen-X.Y.Z.tar.gz` | sdist (building it needs a Rust toolchain) |
 
-The same workflow runs on every pull request that touches `crates/`.
+`abi3` means one wheel per platform covers Python 3.11 and later. The same workflow runs on pull requests that touch
+`crates/`, `pyproject.toml` or the Rust bridge.
 
 ### Job 2: `github-release`
 
 Creates a GitHub Release on the repository for the pushed tag. Steps:
 
 1. **Extracts release notes** from `CHANGELOG.md` — finds the section matching the tag (e.g. `## [v2.5.0]`) and uses it as the release body
-2. **Creates the Release** via [softprops/action-gh-release](https://github.com/softprops/action-gh-release) with the extracted notes and attaches the `agentfactory-gen` wheel + sdist and the `craft_contracts` wheels + sdist as downloadable assets
+2. **Creates the Release** via [softprops/action-gh-release](https://github.com/softprops/action-gh-release) with the extracted notes and attaches the wheels + sdist as downloadable assets
 
 This makes the release visible on GitHub's Releases page with a proper changelog entry and downloadable binaries.
 
 ### Job 3: `pypi-publish`
 
-Publishes both artifacts to [PyPI](https://pypi.org/project/agentfactory-gen/) using [OIDC Trusted Publishing](https://docs.pypi.org/trusted-publishers/).
+Publishes the wheels and the sdist to [PyPI](https://pypi.org/project/agentfactory-gen/) using [OIDC Trusted Publishing](https://docs.pypi.org/trusted-publishers/).
 
 **How trusted publishing works (no secrets needed):**
 
@@ -160,11 +145,6 @@ Traditional PyPI publishing requires storing an API token in GitHub Secrets, whi
 Configuration required once on PyPI (see setup section below).
 
 The job runs in a GitHub Environment named **`pypi`**, which can be configured with required reviewers for an extra approval gate before publishing.
-
-### Job 4: `pypi-publish-craft-contracts` (off)
-
-PyPI is legacy for `craft_contracts`: its wheels ship on GitHub Releases only. The job exists but runs only when the
-repository variable `PUBLISH_CRAFT_CONTRACTS` is `true` (environment `pypi-craft-contracts`); it is unset.
 
 ---
 
@@ -238,9 +218,10 @@ pytest --cov=agent_gen --cov-report=term-missing --cov-fail-under=80
 # Run a single test
 pytest src/tests/test_cli.py::TestCliCommands::test_e2e_lifecycle
 
-# Build distribution locally (optional)
-pip install build
-python -m build
+# Build distribution locally (optional; needs a Rust toolchain)
+pip install maturin
+maturin build --release   # wheel for this platform in target/wheels/
+maturin sdist
 ```
 
 ---

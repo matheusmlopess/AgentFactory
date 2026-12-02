@@ -2,7 +2,7 @@ name: Rust (craft-contracts)
 
 on:
   pull_request:
-    paths: ["crates/**", "src/tests/fixtures/craft/**", "src/tests/test_craft_contracts_parity.py", "src/tests/test_rust_core.py", "src/agent_gen/orchestrate/**", ".github/workflows/rust.yml"]
+    paths: ["crates/**", "pyproject.toml", "src/tests/fixtures/craft/**", "src/tests/test_rust_core.py", "src/agent_gen/orchestrate/**", ".github/workflows/rust.yml"]
   push:
     branches: [main]
     paths: ["crates/**", "src/tests/fixtures/craft/**", "src/agent_gen/orchestrate/**"]
@@ -36,9 +36,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build the Python module and check parity with agent_gen
+      - name: Build agent_gen with the Rust core and run its tests on the CRAFT fixtures
+        working-directory: .
         run: |
-          python -m pip install maturin -e "../..[dev]"
-          maturin build --release --out dist
-          python -m pip install dist/*.whl
-          cd ../.. && python -m pytest -q --no-cov src/tests/test_craft_contracts_parity.py src/tests/test_rust_core.py src/tests/test_orchestrate_canonical.py
+          python -m pip install -e ".[dev]"
+          python -m pytest -q --no-cov src/tests/test_rust_core.py src/tests/test_orchestrate_canonical.py

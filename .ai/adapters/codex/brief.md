@@ -33,7 +33,7 @@ If switching CLI: run `agentfactory-gen brief` to recompile all active adapter b
 
 ## Project Context
 
-<!-- version: 2.2.0 -->
+<!-- version: 2.3.0 -->
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -43,7 +43,7 @@ AgentFactory is a lightweight Python-based CLI (`agentfactory-gen`) for building
 ## Development Commands
 
 ```bash
-# Install (editable)
+# Install (editable; compiles the Rust core, needs a Rust toolchain; re-run after changing crates/)
 pip install -e .
 
 # Run all tests
@@ -71,7 +71,7 @@ Internal layout:
 5. `.ai/memory/`: Project state and context.
 6. `.ai/adapters/`: Per-CLI config + capability symlinks (commands→, skills→, tools→).
 
-<!-- ⚠ context truncated: 2035 → 2000 chars for 95% budget. -->
+<!-- ⚠ context truncated: 2114 → 2000 chars for 95% budget. -->
 
 ## Available Skills
 

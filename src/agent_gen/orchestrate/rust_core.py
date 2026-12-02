@@ -1,55 +1,39 @@
-"""Which implementation checks canonical plans: the Rust core or this package (CRAFT ADR 0006, phase R1).
+"""The Rust core that checks canonical plans (CRAFT ADR 0006).
 
-The `craft_contracts` module is built from `crates/craft-contracts` (maturin) and ships as its own wheel. When it is
-installed, canonical plans (`craft-plan/*`) are validated by it, so AgentFactory, the webapp (WASM) and the CRAFT
-fixtures share one implementation. Without it, `canonical.py` and `models.py` do the same checks in Python.
-
-`AGENTFACTORY_CONTRACTS` picks the backend: `auto` (default: Rust when installed), `rust` (fail when it is missing)
-or `python`.
+`agent_gen._contracts` is compiled from `crates/craft-contracts` into the agentfactory-gen wheel (maturin), so
+AgentFactory, the webapp (the same crate as WebAssembly) and the CRAFT conformance fixtures share one implementation.
+There is no Python copy of these checks any more (R2); a source checkout needs `pip install -e .` (Rust toolchain).
 """
 
 from __future__ import annotations
 
 import json
-import os
 from types import ModuleType
 from typing import Any
 
-ENV = "AGENTFACTORY_CONTRACTS"
-CHOICES = ("auto", "rust", "python")
 PLAN_FORMAT = "craft-plan/0.1"
-INSTALL_HINT = "pip install craft-contracts (wheel from the AgentFactory GitHub release) or maturin develop -m crates/craft-contracts/Cargo.toml"
+BUILD_HINT = "reinstall agentfactory-gen, or in a source checkout run `pip install -e .` (needs a Rust toolchain)"
 
 
-def _module() -> ModuleType | None:
-    choice = os.environ.get(ENV, "auto").strip().lower() or "auto"
-    if choice not in CHOICES:
-        raise ValueError(f"{ENV}={choice!r}: use one of {list(CHOICES)}")
-    if choice == "python":
-        return None
+def core() -> ModuleType:
+    """The compiled `agent_gen._contracts` module; RuntimeError with a fix when it is missing or out of date."""
     try:
-        import craft_contracts
-    except ImportError:
-        if choice == "rust":
-            raise RuntimeError(f"{ENV}=rust but the craft_contracts module is not installed ({INSTALL_HINT})") from None
-        return None
-    if getattr(craft_contracts, "PLAN_FORMAT", None) != PLAN_FORMAT:
-        if choice == "rust":
-            raise RuntimeError(
-                f"craft_contracts implements {craft_contracts.PLAN_FORMAT}, this release reads {PLAN_FORMAT}"
-            )
-        return None  # an older or newer core than this release: keep the Python checks
-    return craft_contracts
+        from agent_gen import _contracts
+    except ImportError as exc:
+        raise RuntimeError(f"the Rust core agent_gen._contracts is not built ({BUILD_HINT})") from exc
+    if getattr(_contracts, "PLAN_FORMAT", None) != PLAN_FORMAT:
+        raise RuntimeError(
+            f"agent_gen._contracts implements {getattr(_contracts, 'PLAN_FORMAT', '?')}, this release reads "
+            f"{PLAN_FORMAT} ({BUILD_HINT})"
+        )
+    return _contracts
 
 
-def backend() -> str:
-    """'rust' when canonical plans are checked by the craft_contracts module, else 'python'."""
-    return "rust" if _module() is not None else "python"
+def plan_issues(data: Any) -> list[str]:
+    """Every problem in a canonical plan (empty = valid)."""
+    return list(core().validate_plan(json.dumps(data)))
 
 
-def plan_issues(data: Any) -> list[str] | None:
-    """Every problem in a canonical plan according to the Rust core, or None when the Python checks apply."""
-    core = _module()
-    if core is None:
-        return None
-    return list(core.validate_plan(json.dumps(data)))
+def run_issues(data: Any) -> list[str]:
+    """Every problem in a run record (`craft-run/0.1`, CRAFT ADR 0005; empty = valid)."""
+    return list(core().validate_run(json.dumps(data)))

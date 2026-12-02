@@ -1,5 +1,5 @@
 # Contributing to AgentFactory
-<!-- version: 1.0.0 -->
+<!-- version: 1.1.0 -->
 
 ## Dev Setup
 
@@ -9,6 +9,10 @@ cd AgentFactory
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 ```
+
+Building from source needs a Rust toolchain (https://rustup.rs, Rust 1.85+): the package compiles its Rust core
+(`crates/craft-contracts`) on install. After changing Rust code, run `pip install -e .` again (or
+`maturin develop`) and `cargo test` in `crates/craft-contracts`.
 
 ## Install Git Hooks
 
