@@ -1,5 +1,5 @@
 # CLAUDE.md
-<!-- version: 2.1.0 -->
+<!-- version: 2.2.0 -->
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -51,6 +51,9 @@ Key constants in `librarian.py`:
 
 ### CLI (`src/agent_gen/cli.py`)
 Thin Click wrappers around the Librarian. Commands: `init`, `deploy`, `describe`, `audit`, `wrap`, `retrofit`, `import`, `import-skill`, `uninstall`. The `--from-git` flag on `import` clones a repo, auto-retrofits, stubs skill manifests, and wraps in one step.
+
+### Rust core (`crates/craft-contracts`)
+Validation of the shared CRAFT contracts (`craft-plan/0.1`, `craft-run/0.1`) in Rust, used by `orchestrate` through PyO3 (`src/agent_gen/orchestrate/rust_core.py`, `AGENTFACTORY_CONTRACTS=auto|rust|python`) and by the webapp as WebAssembly. Run `cargo test` in the crate after changing it; the CRAFT conformance fixtures in `src/tests/fixtures/craft/` are the shared test vectors. Wheels ship on GitHub releases (not PyPI). Plan: CRAFT ADR 0006 (R1 done; R2 moves core modules here).
 
 ### Multi-CLI Harness
 Claude, Codex, and Gemini share the same `.ai/` directory for shared context with no conflicts. Adapter wiring (`_ensure_adapter_wiring`) creates capability symlinks inside each adapter directory.
