@@ -1,5 +1,5 @@
 # CI/CD Workflow
-<!-- version: 1.0.0 -->
+<!-- version: 1.1.0 -->
 
 This document explains what CI/CD is, why AgentFactory uses it, and exactly how each workflow file operates.
 
@@ -42,9 +42,11 @@ Developer pushes code
         │
         └─── git tag v*.*.* ──────────► CD pipeline runs
                                              │
-                                        build → GitHub Release
+                                        build + craft_contracts wheels
                                              │
-                                        publish to PyPI
+                                        GitHub Release (both)
+                                             │
+                                        publish agentfactory-gen to PyPI
 ```
 
 Branch protection on `dev` enforces that the **"Tests + Coverage"** CI status check must pass before any PR can be merged. Direct commits to `dev` are blocked.
@@ -103,7 +105,9 @@ The job is named **"Tests + Coverage (Python X.Y)"**. The branch protection rule
 
 **Trigger:** Any tag matching `v*` pushed to the repository (e.g. `v2.5.0`).
 
-The release pipeline has three jobs that run after a shared **build** step.
+The release pipeline builds two things after the tests pass: the `agentfactory-gen` package (**build**) and the
+`craft_contracts` Rust module (**craft-contracts-wheels**). Both are attached to the GitHub Release; only
+`agentfactory-gen` goes to PyPI.
 
 ### Job 1: `build`
 
@@ -120,12 +124,28 @@ The [build](https://pypa-build.readthedocs.io/) tool reads `pyproject.toml` and 
 
 These artifacts are uploaded to the GitHub Actions artifact store so the downstream jobs can download them.
 
+### Job 1b: `craft-contracts-wheels`
+
+Calls the reusable workflow `.github/workflows/craft-contracts-wheels.yml`, which builds the Rust core
+(`crates/craft-contracts`) with [maturin](https://www.maturin.rs/) for four targets and checks each native wheel against
+the CRAFT plan fixtures:
+
+| Artifact | Target |
+|---|---|
+| `craft_contracts-X.Y.Z-cp311-abi3-manylinux_*_x86_64.whl` | Linux x86_64 |
+| `craft_contracts-X.Y.Z-cp311-abi3-manylinux_*_aarch64.whl` | Linux aarch64 |
+| `craft_contracts-X.Y.Z-cp311-abi3-macosx_*_universal2.whl` | macOS (Intel + Apple silicon) |
+| `craft_contracts-X.Y.Z-cp311-abi3-win_amd64.whl` | Windows x64 |
+| `craft_contracts-X.Y.Z.tar.gz` | sdist (needs a Rust toolchain) |
+
+The same workflow runs on every pull request that touches `crates/`.
+
 ### Job 2: `github-release`
 
 Creates a GitHub Release on the repository for the pushed tag. Steps:
 
 1. **Extracts release notes** from `CHANGELOG.md` — finds the section matching the tag (e.g. `## [v2.5.0]`) and uses it as the release body
-2. **Creates the Release** via [softprops/action-gh-release](https://github.com/softprops/action-gh-release) with the extracted notes and attaches the wheel + sdist as downloadable assets
+2. **Creates the Release** via [softprops/action-gh-release](https://github.com/softprops/action-gh-release) with the extracted notes and attaches the `agentfactory-gen` wheel + sdist and the `craft_contracts` wheels + sdist as downloadable assets
 
 This makes the release visible on GitHub's Releases page with a proper changelog entry and downloadable binaries.
 
@@ -140,6 +160,11 @@ Traditional PyPI publishing requires storing an API token in GitHub Secrets, whi
 Configuration required once on PyPI (see setup section below).
 
 The job runs in a GitHub Environment named **`pypi`**, which can be configured with required reviewers for an extra approval gate before publishing.
+
+### Job 4: `pypi-publish-craft-contracts` (off)
+
+PyPI is legacy for `craft_contracts`: its wheels ship on GitHub Releases only. The job exists but runs only when the
+repository variable `PUBLISH_CRAFT_CONTRACTS` is `true` (environment `pypi-craft-contracts`); it is unset.
 
 ---
 

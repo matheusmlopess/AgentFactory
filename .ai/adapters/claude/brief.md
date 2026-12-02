@@ -33,7 +33,7 @@ If switching CLI: run `agentfactory-gen brief` to recompile all active adapter b
 
 ## Project Context
 
-<!-- version: 2.1.0 -->
+<!-- version: 2.2.0 -->
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 

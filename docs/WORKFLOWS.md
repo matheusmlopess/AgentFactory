@@ -1,5 +1,5 @@
 # AgentFactory — Workflow Diagrams
-<!-- version: 1.1.0 -->
+<!-- version: 1.2.0 -->
 
 Architecture, lifecycle, and pipeline diagrams for AgentFactory.
 See [README](../README.md) for installation and quick start.
@@ -262,13 +262,15 @@ flowchart TD
         D --> E["Produce dist/ — wheel + sdist"]
         E --> F["Upload artifacts to Actions store"]
 
-        F --> G["Job: github-release\nruns after build"]
+        T["Job: craft-contracts-wheels\nmaturin: linux x86_64/aarch64,\nmacOS universal2, windows x64 + sdist"] --> G
+        F --> G["Job: github-release\nruns after build + wheels"]
         G --> H["Extract release notes from CHANGELOG.md"]
-        H --> I["Create GitHub Release\nattach wheel + sdist"]
+        H --> I["Create GitHub Release\nattach agentfactory-gen + craft_contracts files"]
 
         F --> J["Job: pypi-publish\nruns after build"]
         J --> K["OIDC trusted publish\nno token secret needed"]
         K --> L(["Published to PyPI\npypi.org/project/agentfactory-gen"])
+        T -. "PyPI off (legacy)" .-> X(["craft_contracts not on PyPI"])
     end
 
     I --> M([Release visible on GitHub Releases page])
