@@ -1,0 +1,11 @@
+{
+  "about": "no agent-manifest.json at the root: structure not ok",
+  "names": [
+    "demo/agent-manifest.json",
+    "skills/demo/SKILL.md"
+  ],
+  "has_manifest": false,
+  "structure_ok": false,
+  "scripts": [],
+  "executable_files": []
+}

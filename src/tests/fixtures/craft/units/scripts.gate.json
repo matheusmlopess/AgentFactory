@@ -1,0 +1,19 @@
+{
+  "about": "every file under scripts/ is gated, directories are not",
+  "names": [
+    "agent-manifest.json",
+    "scripts/",
+    "scripts/run.sh",
+    "scripts/lib/util.py"
+  ],
+  "has_manifest": true,
+  "structure_ok": true,
+  "scripts": [
+    "scripts/lib/util.py",
+    "scripts/run.sh"
+  ],
+  "executable_files": [
+    "scripts/lib/util.py",
+    "scripts/run.sh"
+  ]
+}

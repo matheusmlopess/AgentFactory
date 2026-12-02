@@ -1,4 +1,5 @@
-"""CRAFT conformance fixtures (contracts 0.2.0, vendored in fixtures/craft/): the run record `craft-run/0.1`."""
+"""CRAFT conformance fixtures (contracts 0.3.0, vendored in fixtures/craft/): the run record `craft-run/0.1` and the
+unit import gate (ADR 0007)."""
 
 import json
 import re
@@ -69,3 +70,25 @@ def test_legacy_0_5_0_record_differs_only_by_the_tag():
     legacy = json.loads(next((FIX / "runs" / "legacy").glob("*.json")).read_text())
     assert schema_errors(legacy, RUN_SCHEMA) == ["$: missing required 'format'"]
     assert schema_errors({"format": RUN_FORMAT, **legacy}, RUN_SCHEMA) == []
+
+
+UNITS = sorted((FIX / "units").glob("*.zip"))
+
+
+@pytest.mark.parametrize("unit", UNITS, ids=lambda p: p.name)
+def test_unit_zips_give_the_expected_gate_report(unit):
+    from agent_gen.core.safety import _inspect_zip
+
+    want = json.loads(unit.with_suffix(".gate.json").read_text())
+    got = _inspect_zip(unit)
+    assert (got["has_manifest"], got["structure_ok"], got["names"]) == (
+        want["has_manifest"],
+        want["structure_ok"],
+        want["names"],
+    )
+    assert sorted(got["scripts"]) == sorted(want["scripts"])
+    assert sorted(got["executable_files"]) == sorted(want["executable_files"])
+
+
+def test_there_are_unit_fixtures():
+    assert len(UNITS) >= 8

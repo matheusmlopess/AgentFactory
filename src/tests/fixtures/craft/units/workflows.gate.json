@@ -1,0 +1,18 @@
+{
+  "about": "workflows with a shell step are gated (type defaults to shell); agent-only ones are not",
+  "names": [
+    "agent-manifest.json",
+    "orchestration/workflows/release.plan.json",
+    "orchestration/workflows/review.plan.json",
+    "orchestration/workflows/legacy.workflow.json",
+    "commands/build.workflow.json"
+  ],
+  "has_manifest": true,
+  "structure_ok": true,
+  "scripts": [],
+  "executable_files": [
+    "commands/build.workflow.json",
+    "orchestration/workflows/legacy.workflow.json",
+    "orchestration/workflows/release.plan.json"
+  ]
+}

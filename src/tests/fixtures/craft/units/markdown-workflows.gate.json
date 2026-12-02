@@ -1,0 +1,15 @@
+{
+  "about": "a .md under workflows/ is a workflow only when it has a ```json block",
+  "names": [
+    "agent-manifest.json",
+    "orchestration/workflows/build.md",
+    "orchestration/workflows/notes.md",
+    "orchestration/workflows/ask.md"
+  ],
+  "has_manifest": true,
+  "structure_ok": true,
+  "scripts": [],
+  "executable_files": [
+    "orchestration/workflows/build.md"
+  ]
+}
