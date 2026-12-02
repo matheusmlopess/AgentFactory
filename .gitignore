@@ -7,6 +7,7 @@ dist/
 build/
 .venv/
 *.zip
+!src/tests/fixtures/craft/units/*.zip   # CRAFT unit import-gate fixtures (ADR 0007) are test data
 
 # OS
 .DS_Store
