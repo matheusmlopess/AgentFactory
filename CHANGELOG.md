@@ -1,13 +1,28 @@
 # Changelog
-<!-- version: 2.12.0 -->
+<!-- version: 2.13.0 -->
 
 ## [Unreleased]
 
 ### Added
+- **Vendor-neutral adapters** (#240): an adapter catalogue (built-ins, then `~/.agentfactory/adapters.json`, then
+  `.ai/config/adapters.json`) so any AI tool can be served without a release. New built-ins: `agents-md` (the
+  vendor-neutral `AGENTS.md`), `kimi`, `opencode`, `qwen`, `cursor`, `copilot`, `windsurf`, `cline`, `aider`.
+  `adapter add` takes several ids; new `adapter remove` and `adapter list [--available] [--json]`. See
+  `docs/ADAPTERS.md`.
+- Release gate: a major release (0.x: a minor bump) must carry a `User tests:` line in its CHANGELOG section
+  (`scripts/release_checks.py`, run by the release workflow; CRAFT ADR 0008).
 - Canonical plans (`craft-plan/*`) are validated by the Rust core (`crates/craft-contracts`, CRAFT ADR 0006), on both
   `orchestrate validate` and loading. The same crate checks plans and run records in the webapp (WebAssembly).
 
 ### Changed
+- **`init` creates only what you ask for** (#240): `--adapters a,b` (or `none`; `AGENTFACTORY_ADAPTERS` for agents and
+  CI); the default is `agents-md` (`AGENTS.md`) instead of all four of Claude/Codex/Gemini/Antigravity. The active
+  adapters are recorded in `.ai/agent-manifest.json`; projects without the record keep their adapters. `--primary` is
+  deprecated (it still creates the classic four, as it always did). Brief identity tables list only active adapters.
+- Root instruction files are written by `init`, `adapter add/remove` and `brief` (not on every deploy), one owner per
+  shared file (`AGENTS.md`); your own files and links are never replaced.
+- `harness-doctor.sh` and `skill-completeness-check.py` read adapters and limits from the catalogue (the doctor no
+  longer looks for the retired `gemini/tools`).
 - **The Rust core is compiled into agentfactory-gen** (`agent_gen._contracts`, maturin build backend; CRAFT ADR 0006
   R2). Releases publish one wheel per platform to PyPI and the GitHub release (Linux x86_64/aarch64, macOS universal2,
   Windows x64; abi3, Python 3.11+), built by `.github/workflows/wheels.yml`. Installing from source (the sdist,
@@ -19,6 +34,7 @@
   run-record contract. The CRAFT conformance fixtures are vendored in `src/tests/fixtures/craft/` and tested.
 
 ### Fixed
+- `adapter add` compiled briefs without the `AgentFactory.md` project context; it now uses the same path as `brief`.
 - Commands run outside a project (the folder with `.ai/`) now say so instead of printing a `FileNotFoundError`
   traceback: the error names the project you're inside, or the projects below the current folder (marking those that
   have the agent), and how to run it there. `deploy` and `import` no longer create a stray `.ai/` outside a project.

@@ -10,6 +10,7 @@ import os
 import re
 from pathlib import Path
 
+from . import adapters as adapters_mod
 from .base import LibrarianBase
 from .briefs import (
     _FORMAT_REGISTRY,
@@ -264,7 +265,14 @@ class HarnessMixin(LibrarianBase):
         return "No description"
 
     @classmethod
-    def _render_brief(cls, adapter_name: str, config: dict, data: dict, project_root: str | None = None) -> str:
+    def _render_brief(
+        cls,
+        adapter_name: str,
+        config: dict,
+        data: dict,
+        project_root: str | None = None,
+        adapters: dict[str, dict] | None = None,
+    ) -> str:
         sections = []
         header = (
             f"{config['header']}\n"
@@ -274,7 +282,7 @@ class HarnessMixin(LibrarianBase):
             f"<!-- @recompile: agentfactory-gen brief -->"
         )
         sections.append(header)
-        sections.append(_fmt_harness_identity(adapter_name))
+        sections.append(_fmt_harness_identity(adapter_name, adapters))
         ctx = data.get("project_context", "")
         if ctx:
             fitted = _fit_context_to_budget(ctx, config, project_root=project_root)
@@ -289,11 +297,15 @@ class HarnessMixin(LibrarianBase):
             rendered = formatter_fn(data.get(section_key, []), config)
             if rendered:
                 sections.append(rendered)
-        return "\n\n".join(sections) + "\n"
+        return config.get("front_matter", "") + "\n\n".join(sections) + "\n"
 
     @classmethod
     def _compile_adapter_briefs(cls, project_root: str) -> None:
-        """Compile brief.md for every activated adapter using FormatSwitch."""
+        """Compile brief.md for every active adapter (#240: catalogue + manifest record).
+
+        Root files (AGENTS.md, CLAUDE.md, ...) are written by `_sync_root_files`, which only init, `adapter add/remove`
+        and `brief` call — so a root file you deleted on purpose doesn't come back on every deploy.
+        """
 
         adapters_root = Path(project_root) / HARNESS_ROOT / "adapters"
         if not adapters_root.exists():
@@ -307,13 +319,18 @@ class HarnessMixin(LibrarianBase):
             "project_context": _collect_project_context(project_root),
         }
 
-        for adapter_name, config in _FORMAT_REGISTRY.items():
+        cat = adapters_mod.catalogue(project_root)
+        names = adapters_mod.active(project_root, cat)
+        shown = {k: cat[k] for k in names}
+        for adapter_name in names:
+            config = cat[adapter_name]
             adapter_dir = adapters_root / adapter_name
-            if not adapter_dir.exists():
-                continue
+            adapter_dir.mkdir(parents=True, exist_ok=True)
             brief_path = adapter_dir / config["output"]
             try:
-                new_content = cls._render_brief(adapter_name, config, data, project_root=str(project_root))
+                new_content = cls._render_brief(
+                    adapter_name, config, data, project_root=str(project_root), adapters=shown
+                )
                 if brief_path.exists() and brief_path.read_text(encoding="utf-8") == new_content:
                     continue
                 brief_path.write_text(new_content, encoding="utf-8")
@@ -321,6 +338,54 @@ class HarnessMixin(LibrarianBase):
                 logger.warning("Warning: failed to compile brief for %s: %s", adapter_name, e)
 
         cls._compile_agentfactory_md(project_root, data)
+
+    @classmethod
+    def _sync_root_files(cls, project_root: str, cat: dict | None = None, names: list | None = None) -> list[str]:
+        """Point (symlink mode) or write (copy mode) each active adapter's root files at its compiled brief.
+
+        One owner per file (`adapters.owners`). Never clobbers a regular file AgentFactory didn't write. Returns
+        one line per change, for the commands to print.
+        """
+        root = Path(project_root)
+        cat = cat if cat is not None else adapters_mod.catalogue(project_root)
+        names = names if names is not None else adapters_mod.active(project_root, cat)
+        changes: list[str] = []
+        for rel, owner in adapters_mod.owners(root, names, cat).items():
+            config = cat[owner]
+            brief_rel = f"{HARNESS_ROOT}/adapters/{owner}/{config['output']}"
+            brief = root / brief_rel
+            if not brief.exists():
+                continue
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if config.get("link_mode") == "copy":
+                content = brief.read_text(encoding="utf-8")
+                if path.is_symlink():
+                    path.unlink()
+                elif path.exists():
+                    if not adapters_mod.is_generated(path):
+                        changes.append(f"[skip] {rel} (your own file — not clobbered)")
+                        continue
+                    if path.read_text(encoding="utf-8") == content:
+                        continue
+                path.write_text(content, encoding="utf-8")
+                changes.append(f"[written] {rel} (copy of {brief_rel})")
+                continue
+            target = os.path.relpath(brief, path.parent)
+            if path.is_symlink():
+                current = os.readlink(path)
+                if current == target:
+                    continue
+                if f"{HARNESS_ROOT}/adapters/" not in current and not current.endswith(CONTEXT_FILE):
+                    changes.append(f"[skip] {rel} (links to your own {current} — not clobbered)")
+                    continue
+                path.unlink()
+            elif path.exists():
+                changes.append(f"[skip] {rel} (your own file — not clobbered)")
+                continue
+            path.symlink_to(target)
+            changes.append(f"[linked] {rel} -> {target}")
+        return changes
 
     @classmethod
     def _compile_agentfactory_md(cls, project_root: str, data: dict) -> None:
@@ -360,7 +425,7 @@ class HarnessMixin(LibrarianBase):
     def _migrate_root_symlinks(cls, project_root: str) -> None:
         """Update legacy root symlinks that point to AgentFactory.md → per-CLI brief.md."""
         root = Path(project_root)
-        for adapter_name, config in _FORMAT_REGISTRY.items():
+        for adapter_name, config in adapters_mod.catalogue(project_root).items():
             adapter_dir = root / HARNESS_ROOT / "adapters" / adapter_name
             brief_path = adapter_dir / config["output"]
             if not adapter_dir.exists() or not brief_path.exists():
@@ -383,7 +448,9 @@ class HarnessMixin(LibrarianBase):
         This fixes #94 by automatically including the Codex skills symlink.
         """
         adapters_root = Path(project_root).resolve() / HARNESS_ROOT / "adapters"
-        for adapter_name, config in _FORMAT_REGISTRY.items():
+        cat = adapters_mod.catalogue(project_root)
+        for adapter_name in adapters_mod.active(project_root, cat):
+            config = cat[adapter_name]
             adapter_dir = adapters_root / adapter_name
             if not adapter_dir.exists():
                 continue

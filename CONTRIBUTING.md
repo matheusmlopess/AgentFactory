@@ -1,5 +1,5 @@
 # Contributing to AgentFactory
-<!-- version: 1.1.0 -->
+<!-- version: 1.2.0 -->
 
 ## Dev Setup
 
@@ -49,6 +49,12 @@ Every contribution follows the 8-step lifecycle in `docs/FEATURE-WORKFLOW.md`:
   ① Issue  →  ② Branch  →  ③ Implement  →  ④ CI gates
   →  ⑤ PR  →  ⑥ Merge  →  ⑦ Milestones  →  ⑧ Priority report
 ```
+
+## Releases
+
+See `docs/CICD-WORKFLOW.md` → How to Cut a Release. A **major** release (the first version number changes; while 0.x,
+a minor bump) needs the user tests updated first (craft-ecosystem `docs/user-tests`) and a `User tests:` line in its
+CHANGELOG section; the release workflow enforces it.
 
 ## Running Checks Locally
 

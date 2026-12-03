@@ -1,5 +1,5 @@
 # CI/CD Workflow
-<!-- version: 1.2.0 -->
+<!-- version: 1.3.0 -->
 
 This document explains what CI/CD is, why AgentFactory uses it, and exactly how each workflow file operates.
 
@@ -163,6 +163,13 @@ git pull
 # 3. Update version in pyproject.toml
 #    version = "0.3.0"
 
+# 3b. MAJOR release? (first number changes; while 0.x, a minor bump: 0.5 → 0.6)
+#     Update the user tests first: craft-ecosystem docs/user-tests, rehearsed against this version
+#     (new and changed steps with real outputs, the appendix, the "covers" line). Then add to the
+#     version's CHANGELOG section:
+#       User tests: craft-ecosystem docs/user-tests updated for v0.6.0 (<commit or PR link>)
+#     The release workflow refuses a major tag without that line (scripts/release_checks.py).
+
 # 4. Commit
 git add CHANGELOG.md pyproject.toml
 git commit -m "chore: prepare release v2.5.0"
@@ -173,7 +180,9 @@ git push origin dev
 git push origin v2.5.0
 ```
 
-The CD pipeline takes over: builds the package, creates the GitHub Release, and publishes to PyPI. No manual steps needed.
+The CD pipeline takes over: checks the tag (version, CHANGELOG section, and for a major release the `User tests:`
+line), builds the package, creates the GitHub Release, and publishes to PyPI. Check a tag before pushing it:
+`python3 scripts/release_checks.py user-tests --tag v0.6.0`.
 
 ---
 

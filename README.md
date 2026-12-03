@@ -1,14 +1,14 @@
 # AgentFactory
-<!-- version: 2.14.0 -->
+<!-- version: 3.0.0 -->
 
 A Python CLI (`agentfactory-gen`) for building, packaging, and deploying AI agents
 as portable, framework-agnostic units. The web platform lives at
 [agentfactory-webapp](https://github.com/matheusmlopess/agentfactory-webapp) (private).
 
-AgentFactory provides a **Unified AI Harness** — a single `.ai/` directory that lets
-Claude Code, Codex, Antigravity (`agy`) and Gemini work on the same project simultaneously,
-each reading a compiled brief tailored to their format while sharing the same skills, rules,
-and agent manifest. `agentfactory-gen orchestrate` runs those CLI agents together through
+AgentFactory provides a **Unified AI Harness**: a single `.ai/` directory, with `.ai/AgentFactory.md` as the source of
+truth, that any AI coding tool can work from. Each tool reads a brief compiled for it (`AGENTS.md` by default, the
+vendor-neutral open standard; `CLAUDE.md`, `GEMINI.md`, `QWEN.md`, Cursor and Copilot rules, … or a tool you define)
+while sharing the same skills, rules and agent manifest. See [docs/ADAPTERS.md](docs/ADAPTERS.md). `agentfactory-gen orchestrate` runs those CLI agents together through
 workflows (sequential, dag and checkpoint modes; delegate steps planned by a supervisor agent; nested runs).
 
 ---
@@ -16,23 +16,20 @@ workflows (sequential, dag and checkpoint modes; delegate steps planned by a sup
 ## Project Layout
 
 ```
-project/
-├── CLAUDE.md  → .ai/adapters/claude/brief.md   ← Claude Code reads this
-├── AGENTS.md  → .ai/adapters/codex/brief.md    ← Codex reads this
-├── GEMINI.md  → .ai/adapters/gemini/brief.md   ← Gemini reads this
+project/                         (agentfactory-gen init --adapters agents-md,claude)
+├── AGENTS.md  → .ai/adapters/agents-md/brief.md   ← Codex, Kimi, OpenCode, Copilot, Cursor, … read this
+├── CLAUDE.md  → .ai/adapters/claude/brief.md      ← Claude Code reads this
 ├── .claude    → .ai/adapters/claude/
-├── .codex     → .ai/adapters/codex/
-├── .gemini    → .ai/adapters/gemini/
-├── .agents   → .ai/adapters/antigravity/        ← Antigravity also reads AGENTS.md
+│                (other tools add GEMINI.md, QWEN.md, .cursor/rules/…, see docs/ADAPTERS.md)
 └── .ai/
-    ├── AgentFactory.md          ← master compiled brief (preamble + registries + rules + commands)
-    ├── agent-manifest.json      ← global agent registry
+    ├── AgentFactory.md          ← the source of truth + master compiled brief (preamble + registries + rules + commands)
+    ├── agent-manifest.json      ← global agent registry + the active adapters
     ├── config/
     │   └── completeness.json    ← per-adapter skill completeness thresholds
-    ├── adapters/
-    │   ├── claude/   brief.md, settings.json, skills →, commands →
-    │   ├── codex/    brief.md, config.toml, skills →, prompts →
-    │   └── gemini/   brief.md, config.json, tools →
+    ├── config/adapters.json     ← optional: your own tools (docs/ADAPTERS.md)
+    ├── adapters/                ← one folder per active adapter
+    │   ├── agents-md/ brief.md
+    │   └── claude/    brief.md, settings.json, skills →, commands →
     ├── rules/        ← project constraints (compiled into every brief)
     ├── skills/       ← reusable SKILL.md specs + manifests
     ├── commands/     ← slash commands (Claude) + prompts (Codex)
@@ -43,7 +40,7 @@ project/
 ```
 
 Every adapter brief starts with a **Harness Identity Block** — a standard section
-that maps all adapter briefs and shared context paths, including a direct reference
+that maps the project's active adapter briefs and shared context paths, including a direct reference
 to `.ai/AgentFactory.md`. Any agent picking up the project for the first time (or
 after a CLI swap) can navigate the full harness immediately.
 
@@ -99,7 +96,7 @@ imports it into a second project with the checksum verified, and audits it. Depl
 ## Quick Start
 
 ```bash
-# 1. Initialise the harness in your project
+# 1. Initialise the harness in your project (default: AGENTS.md; name your tools with --adapters claude,kimi,…)
 agentfactory-gen init
 
 # 2. Deploy your first agent
@@ -114,8 +111,8 @@ agentfactory-gen wrap my-agent
 # 5. Import a remote agent in one step
 agentfactory-gen import --from-git https://github.com/user/some-agent-repo
 
-# 6. Activate a second CLI adapter (e.g. switching to Codex mid-project)
-agentfactory-gen adapter add codex
+# 6. Serve another AI tool (see `agentfactory-gen adapter list --available`)
+agentfactory-gen adapter add claude
 
 # 7. Recompile all active adapter briefs
 agentfactory-gen brief
@@ -131,10 +128,15 @@ somewhere else, a command tells you which projects are nearby instead of guessin
 ### Setup & Adapters
 
 ```bash
-agentfactory-gen init                              # scaffold .ai/ harness + root symlinks
+agentfactory-gen init                              # scaffold .ai/ + AGENTS.md (vendor-neutral default)
+agentfactory-gen init --adapters claude,kimi       # choose the AI tools (or 'none'; env: AGENTFACTORY_ADAPTERS)
 agentfactory-gen init --project-root <path>        # target a different directory
 
-agentfactory-gen adapter add <name>                # activate a CLI adapter (claude/codex/antigravity/gemini)
+agentfactory-gen adapter list [--available] [--json]   # active adapters / the whole catalogue
+agentfactory-gen adapter add <id>…                 # serve more tools (agents-md, claude, codex, gemini, antigravity,
+                                                   #   kimi, opencode, qwen, cursor, copilot, windsurf, cline, aider,
+                                                   #   or your own from .ai/config/adapters.json)
+agentfactory-gen adapter remove <id>…              # stop serving a tool (keeps your files and edited configs)
 agentfactory-gen adapter add <name> \
   --check-completeness                             # also run skill completeness gate
 agentfactory-gen adapter add <name> --strict       # exit non-zero if any skill fails threshold
@@ -218,17 +220,21 @@ agentfactory-gen -q <command>               # suppress informational output (qui
 
 ### Compiled Per-Adapter Briefs (FormatSwitch)
 
-Each adapter receives a brief compiled to its format:
+Each active adapter receives a brief compiled to its format, for example:
 
 | Adapter | Root file | Skill format |
 |---------|-----------|-------------|
+| agents-md (default), Kimi, OpenCode | `AGENTS.md` | Markdown table with path references |
 | Claude | `CLAUDE.md` | Markdown table with path references |
 | Codex | `AGENTS.md` + `CODEX.md` | Block declarations with `use when:` |
 | Gemini | `GEMINI.md` | Tool-style blocks with `input:` |
+| Cursor, Windsurf, Copilot, Cline | rule files under `.cursor/`, `.windsurf/`, `.github/`, `.clinerules/` | Markdown, with the front matter each tool needs |
+
+The full catalogue, shared `AGENTS.md` ownership and how to add your own tool: [docs/ADAPTERS.md](docs/ADAPTERS.md).
 
 Every brief includes a universal **Harness Identity Block** at the top — adapter
-name, harness root, shared context paths, and a cross-adapter table so any agent
-can navigate to the other briefs after a CLI swap.
+name, harness root, shared context paths, and a table of the project's active adapters so any agent
+can navigate to the other briefs after a tool swap.
 
 Recompile all active briefs: `agentfactory-gen brief`
 

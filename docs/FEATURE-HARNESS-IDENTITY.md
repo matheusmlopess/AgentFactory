@@ -3,6 +3,9 @@
 
 Issue: #115 · Cross-adapter navigation header compiled into every brief
 
+> Since #240 the table lists the project's **active** adapters (from `.ai/agent-manifest.json`), not every
+> adapter AgentFactory knows; it ends with how to add another tool. See [ADAPTERS.md](ADAPTERS.md).
+
 Every adapter brief (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`) carries a standard
 `## Harness` block that identifies the project, maps all adapter briefs, and
 tells any agent exactly how to navigate the `.ai/` harness — regardless of which

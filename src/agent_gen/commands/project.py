@@ -4,13 +4,14 @@ Split out of cli.py (#190); `agent_gen.cli` is the entry point and re-exports th
 
 from __future__ import annotations
 
+import os
 from datetime import UTC
 from pathlib import Path
 
 import click
 
+from ..core import adapters as adapters_mod
 from ..librarian import (
-    _FORMAT_REGISTRY,
     CONTEXT_FILE,
     HARNESS_ROOT,
     Librarian,
@@ -28,21 +29,23 @@ from ._paths import _assert_valid_project_root
     help="Root of the project to initialize (defaults to current directory).",
 )
 @click.option(
-    "--primary",
-    default="claude",
-    show_default=True,
-    type=click.Choice(list(_FORMAT_REGISTRY.keys())),
-    help="Primary CLI adapter — root symlinks will point to this adapter's compiled brief.",
+    "--adapters",
+    "adapter_names",
+    multiple=True,
+    metavar="IDS",
+    help="AI tools to serve, comma-separated or repeated (e.g. claude,kimi; 'none' for no instructions file). "
+    "Default: $AGENTFACTORY_ADAPTERS, else agents-md (the vendor-neutral AGENTS.md). "
+    "See `agentfactory-gen adapter list --available`.",
 )
-def init_project(project_root: str, primary: str):
+@click.option("--primary", default=None, hidden=True, help="Deprecated: use --adapters.")
+def init_project(project_root: str, adapter_names: tuple[str, ...], primary: str | None):
     """
     Initialize the AgentFactory harness in a project.
 
-    Creates .ai/ with all harness directories, a single .ai/AgentFactory.md
-    source of truth, and wires root symlinks so every CLI tool (Claude,
-    Codex, Gemini) reads the same shared context file.
+    Creates .ai/ with the harness directories and a single .ai/AgentFactory.md source of truth, then generates the
+    instructions file of each requested AI tool from it (default: the vendor-neutral AGENTS.md).
 
-    Safe to run on an existing project — skips items that already exist.
+    Safe to run on an existing project — skips items that already exist and keeps its adapters.
     """
     from datetime import datetime
 
@@ -51,12 +54,32 @@ def init_project(project_root: str, primary: str):
 
     _echo(f"[librarian] Initializing harness at {project_path} ...")
 
+    cat = adapters_mod.catalogue(project_path)
+    if primary:
+        # Deprecated: --primary never chose anything; init always created the classic four. Keep that for old scripts.
+        try:
+            adapters_mod.resolve((primary,), cat)
+        except adapters_mod.AdapterError as exc:
+            raise click.ClickException(str(exc)) from exc
+        _echo("  [deprecated] --primary: use --adapters (creating the classic four, as before)", err=True)
+        if not adapter_names:
+            adapter_names = (",".join(adapters_mod.LEGACY_ADAPTERS),)
+    if not adapter_names and os.environ.get("AGENTFACTORY_ADAPTERS"):
+        adapter_names = (os.environ["AGENTFACTORY_ADAPTERS"],)  # agents/CI: the same tools in every new project
+    try:
+        requested = adapters_mod.resolve(adapter_names, cat) if adapter_names else None
+    except adapters_mod.AdapterError as exc:
+        raise click.ClickException(str(exc)) from exc
+    existing = adapters_mod.active(project_path, cat) if (ai_root / "adapters").is_dir() else []
+    if requested is None:
+        chosen = existing or list(adapters_mod.DEFAULT_ADAPTERS)
+    else:
+        chosen = list(dict.fromkeys([*existing, *requested]))
+
     # 1. Create .ai/ directory tree
     dirs = [
-        ai_root / "adapters" / "claude",
-        ai_root / "adapters" / "gemini",
-        ai_root / "adapters" / "antigravity",
-        ai_root / "adapters" / "codex",
+        ai_root / "adapters",
+        *(ai_root / "adapters" / a for a in chosen),
         ai_root / "rules",
         ai_root / "commands",
         ai_root / "skills",
@@ -122,51 +145,70 @@ def init_project(project_root: str, primary: str):
     else:
         _echo(f"  [skip] {global_manifest_path.relative_to(project_path)} (already exists)")
 
-    # 4. Write default config files for all adapters (idempotent — never clobbers edited files)
-    for _adapter_name, _adapter_cfg in _FORMAT_REGISTRY.items():
-        _cfg_path = ai_root / "adapters" / _adapter_name / _adapter_cfg["config_file"]
-        if not _cfg_path.exists() and _adapter_cfg["config_default"]:
-            _cfg_path.write_text(_adapter_cfg["config_default"], encoding="utf-8")
-
-    # 5. Compile adapter briefs and wire adapter symlinks
-    Librarian._ensure_adapter_wiring(str(project_path))
-    Librarian._compile_adapter_briefs(str(project_path))
-    _echo("  [wired] adapter capability symlinks + compiled briefs")
-
-    # 5. Root symlinks — all adapters whose brief has been compiled
-    fallback_target = f"{HARNESS_ROOT}/{CONTEXT_FILE}"
-    for _name, _cfg in _FORMAT_REGISTRY.items():
-        _brief_target = f"{HARNESS_ROOT}/adapters/{_name}/{_cfg['output']}"
-        _target = _brief_target if (project_path / _brief_target).exists() else fallback_target
-        for root_file in _cfg["root_files"]:
-            link_path = project_path / root_file
-            if link_path.exists() or link_path.is_symlink():
-                _echo(f"  [skip] {root_file} (already exists)")
-                continue
-            link_path.symlink_to(_target)
-            _echo(f"  [linked] {root_file} -> {_target}")
-
-    # Folder symlinks for all adapters (not adapter-specific)
-    for adapter_name in _FORMAT_REGISTRY:
-        folder_symlink = _FORMAT_REGISTRY[adapter_name]["folder_symlink"]
-        link_path = project_path / folder_symlink
-        target = f"{HARNESS_ROOT}/adapters/{adapter_name}"
-        if link_path.exists() or link_path.is_symlink():
-            _echo(f"  [skip] {folder_symlink} (already exists)")
-            continue
-        link_path.symlink_to(target)
-        _echo(f"  [linked] {folder_symlink} -> {target}")
+    # 4. Record the adapters, write their config files (never clobbers edited ones), wire, compile, link
+    adapters_mod.record(project_path, chosen)
+    for line in _activate(project_path, chosen, cat):
+        _echo(f"  {line}")
+    _echo(f"  [adapters] {', '.join(chosen) if chosen else 'none'}")
 
     _echo("\n[librarian] Harness ready. Run 'agentfactory-gen deploy <name>' to scaffold your first agent.")
 
 
+def _activate(project_path: Path, names: list[str], cat: dict) -> list[str]:
+    """Create each adapter's folder, config files and links, compile every active brief, sync root files."""
+    ai_root = project_path / HARNESS_ROOT
+    lines: list[str] = []
+    for name in names:
+        config = cat[name]
+        adapter_dir = ai_root / "adapters" / name
+        adapter_dir.mkdir(parents=True, exist_ok=True)
+        if config.get("config_file") and config.get("config_default"):
+            cfg_path = adapter_dir / config["config_file"]
+            if not cfg_path.exists():
+                cfg_path.write_text(config["config_default"], encoding="utf-8")
+                lines.append(f"[created] {cfg_path.relative_to(project_path)}")
+        root_cfg = config.get("root_config")
+        if root_cfg:
+            cfg_path = project_path / root_cfg["path"]
+            if cfg_path.exists() or cfg_path.is_symlink():
+                lines.append(f"[skip] {root_cfg['path']} (exists — make sure it loads {config['root_files'][0]})")
+            else:
+                cfg_path.write_text(root_cfg["default"], encoding="utf-8")
+                lines.append(f"[created] {root_cfg['path']}")
+    Librarian._ensure_adapter_wiring(str(project_path))
+    Librarian._compile_adapter_briefs(str(project_path))
+    lines.extend(Librarian._sync_root_files(str(project_path)))
+    for name in names:
+        folder = cat[name].get("folder_symlink")
+        if not folder:
+            continue
+        link_path = project_path / folder
+        target = f"{HARNESS_ROOT}/adapters/{name}"
+        if link_path.exists() or link_path.is_symlink():
+            lines.append(f"[skip] {folder} (already exists)")
+            continue
+        link_path.symlink_to(target)
+        lines.append(f"[linked] {folder} -> {target}")
+    lines.extend(
+        f"[ok] {rel} ({name})" for name in names for rel in cat[name]["root_files"] if (project_path / rel).exists()
+    )
+    return lines
+
+
 @cli.group("adapter")
 def adapter_group():
-    """Manage CLI adapters (activate, rewire, recompile briefs)."""
+    """Choose which AI tools this project serves (add, remove, list)."""
+
+
+def _catalogue_or_fail(project_path: Path | None) -> dict:
+    try:
+        return adapters_mod.catalogue(project_path)
+    except adapters_mod.AdapterError as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 @adapter_group.command("add")
-@click.argument("name", type=click.Choice(list(_FORMAT_REGISTRY.keys())))
+@click.argument("names", nargs=-1, required=True)
 @click.option(
     "--project-root",
     default=".",
@@ -185,105 +227,152 @@ def adapter_group():
     default=False,
     help="With --check-completeness: exit non-zero if any skill scores below the adapter threshold.",
 )
-def adapter_add(name: str, project_root: str, check_completeness: bool, strict: bool):
+def adapter_add(names: tuple[str, ...], project_root: str, check_completeness: bool, strict: bool):
     """
-    Activate a CLI adapter mid-project.
+    Serve one or more AI tools in this project (e.g. `adapter add kimi cursor`).
 
-    Creates the adapter directory, writes the default config file if absent,
-    wires capability symlinks, compiles brief.md, then creates root symlinks.
-    Idempotent — re-running recompiles the brief but does not overwrite edited configs.
+    Records the adapter, creates its folder and config files, compiles its brief from .ai/AgentFactory.md, and
+    writes the file the tool reads (AGENTS.md, CLAUDE.md, .cursor/rules/agentfactory.mdc, ...). The adapter you name
+    takes over shared files such as AGENTS.md. Idempotent; never overwrites edited configs or your own files.
     """
     project_path = _assert_valid_project_root(project_root)
     ai_root = project_path / HARNESS_ROOT
-
-    config = _FORMAT_REGISTRY[name]
-    adapter_dir = ai_root / "adapters" / name
-
-    # 1. Create adapter directory
-    created = not adapter_dir.exists()
-    adapter_dir.mkdir(parents=True, exist_ok=True)
-    if created:
-        _echo(f"  [created] {adapter_dir.relative_to(project_path)}")
-    else:
-        _echo(f"  [exists] {adapter_dir.relative_to(project_path)}")
-
-    # 2. Write default config file if missing (don't clobber user-edited configs)
-    config_path = adapter_dir / config["config_file"]
-    if not config_path.exists():
-        config_path.write_text(config["config_default"], encoding="utf-8")
-        _echo(f"  [created] {config_path.relative_to(project_path)}")
-    else:
-        _echo(f"  [skip] {config_path.relative_to(project_path)} (already exists)")
-
-    # 3. Wire capability symlinks for this adapter
-    for link_name, link_target in config["wiring"].items():
-        link_path = adapter_dir / link_name
-        if link_path.is_symlink():
-            _echo(f"  [skip] {link_path.relative_to(project_path)} (already linked)")
-            continue
-        elif link_path.exists():
-            _echo(f"  [skip] {link_path.relative_to(project_path)} (real file — not clobbered)")
-            continue
-        link_path.symlink_to(link_target)
-        _echo(f"  [linked] {link_path.relative_to(project_path)} -> {link_target}")
-
-    # 4. Compile brief.md
-    from ..librarian import _FORMATTER_DISPATCH  # noqa: F401 (already imported transitively)
-
-    data = {
-        "skills": Librarian._collect_skills_data(str(project_path)),
-        "agents": Librarian._collect_agents_data(str(project_path)),
-        "commands": Librarian._collect_commands_data(str(project_path)),
-        "rules": Librarian._collect_rules_data(str(project_path)),
-    }
-    brief_path = adapter_dir / config["output"]
+    cat = _catalogue_or_fail(project_path)
     try:
-        new_content = Librarian._render_brief(name, config, data)
-        brief_path.write_text(new_content, encoding="utf-8")
-        _echo(f"  [compiled] {brief_path.relative_to(project_path)}")
-    except Exception as exc:
-        raise click.ClickException(f"Failed to compile brief for '{name}': {exc}") from exc
-
-    # 5. Create root symlink(s) only now that brief exists
-    brief_target = f"{HARNESS_ROOT}/adapters/{name}/{config['output']}"
-    for root_file in config["root_files"]:
-        root_path = project_path / root_file
-        if root_path.exists() and not root_path.is_symlink():
-            _echo(f"  [skip] {root_file} (regular file — not clobbered)")
+        added = adapters_mod.resolve(names, cat)
+    except adapters_mod.AdapterError as exc:
+        raise click.ClickException(str(exc)) from exc
+    current = adapters_mod.active(project_path, cat)
+    adapters_mod.record(project_path, [*current, *added])
+    for line in _activate(project_path, added, cat):
+        _echo(f"  {line}")
+    # The adapter named here takes over shared files it reads (e.g. AGENTS.md from agents-md); later `brief` runs
+    # keep that choice because ownership follows the existing link.
+    for name in added:
+        config = cat[name]
+        if config.get("link_mode") == "copy":
             continue
-        if root_path.is_symlink():
-            root_path.unlink()
-        root_path.symlink_to(brief_target)
-        _echo(f"  [linked] {root_file} -> {brief_target}")
-
-    # 6. Folder symlink
-    folder_symlink = config["folder_symlink"]
-    folder_path = project_path / folder_symlink
-    folder_target = f"{HARNESS_ROOT}/adapters/{name}"
-    if folder_path.exists() or folder_path.is_symlink():
-        _echo(f"  [skip] {folder_symlink} (already exists)")
-    else:
-        folder_path.symlink_to(folder_target)
-        _echo(f"  [linked] {folder_symlink} -> {folder_target}")
-
-    _echo(f"\n[librarian] Adapter '{name}' activated.")
-
-    # 7. Completeness gate — check skill sizes against adapter budget
-    _adapter_completeness_gate(
-        name=name,
-        config=config,
-        project_path=project_path,
-        ai_root=ai_root,
-        check_completeness=check_completeness,
-        strict=strict,
-    )
+        brief = project_path / HARNESS_ROOT / "adapters" / name / config["output"]
+        for rel in config["root_files"]:
+            path = project_path / rel
+            if not (path.is_symlink() and brief.exists()):
+                continue
+            target = os.path.relpath(brief, path.parent)
+            if os.readlink(path) != target and f"{HARNESS_ROOT}/adapters/" in os.readlink(path):
+                path.unlink()
+                path.symlink_to(target)
+                _echo(f"  [linked] {rel} -> {target} (now served by '{name}')")
+    for name in added:
+        _echo(f"\n[librarian] Adapter '{name}' activated.")
+        _adapter_completeness_gate(
+            name=name,
+            config=cat[name],
+            project_path=project_path,
+            ai_root=ai_root,
+            check_completeness=check_completeness,
+            strict=strict,
+        )
 
 
-def _load_completeness_threshold(adapter: str, ai_root: Path) -> int:
+@adapter_group.command("remove")
+@click.argument("names", nargs=-1, required=True)
+@click.option("--project-root", default=".", show_default=True, help="Root of the project.")
+def adapter_remove(names: tuple[str, ...], project_root: str):
+    """
+    Stop serving an AI tool: removes the files AgentFactory generated for it.
+
+    Keeps edited config files and your own files, and keeps a shared file (AGENTS.md) while another active adapter
+    still reads it — that adapter takes it over.
+    """
+    project_path = _assert_valid_project_root(project_root)
+    cat = _catalogue_or_fail(project_path)
+    try:
+        removed = adapters_mod.resolve(names, cat)
+    except adapters_mod.AdapterError as exc:
+        raise click.ClickException(str(exc)) from exc
+    current = adapters_mod.active(project_path, cat)
+    not_active = [n for n in removed if n not in current]
+    if not_active:
+        raise click.ClickException(f"not active here: {', '.join(not_active)}. Active: {', '.join(current) or 'none'}.")
+    remaining = [n for n in current if n not in removed]
+    adapters_mod.record(project_path, remaining)
+    still_read = {rel for n in remaining for rel in cat[n]["root_files"]}
+    for name in removed:
+        config = cat[name]
+        adapter_dir = project_path / HARNESS_ROOT / "adapters" / name
+        for rel in config["root_files"]:
+            path = project_path / rel
+            if rel in still_read:
+                if path.is_symlink() and f"adapters/{name}/" in os.readlink(path):
+                    path.unlink()  # re-linked to the remaining owner below
+                continue
+            if (path.is_symlink() and f"adapters/{name}/" in os.readlink(path)) or (
+                path.is_file() and adapters_mod.is_generated(path)
+            ):
+                path.unlink()
+                _echo(f"  [removed] {rel}")
+        folder = config.get("folder_symlink")
+        if (
+            folder
+            and (project_path / folder).is_symlink()
+            and os.readlink(project_path / folder).endswith(f"adapters/{name}")
+        ):
+            (project_path / folder).unlink()
+            _echo(f"  [removed] {folder}")
+        for link in [*config.get("wiring", {}), config["output"]]:
+            p = adapter_dir / link
+            if p.is_symlink() or p.is_file():
+                p.unlink()
+        kept = [p.name for p in adapter_dir.iterdir()] if adapter_dir.is_dir() else []
+        if adapter_dir.is_dir() and not [k for k in kept if k != ".gitkeep"]:
+            for k in kept:
+                (adapter_dir / k).unlink()
+            adapter_dir.rmdir()
+        elif kept:
+            _echo(f"  [kept] {adapter_dir.relative_to(project_path)}/ ({', '.join(sorted(kept))})")
+        _echo(f"[librarian] Adapter '{name}' removed.")
+    if remaining:
+        Librarian._compile_adapter_briefs(str(project_path))
+        for line in Librarian._sync_root_files(str(project_path)):
+            _echo(f"  {line}")
+    _echo(f"  [adapters] {', '.join(remaining) or 'none'}")
+
+
+@adapter_group.command("list")
+@click.option("--available", is_flag=True, default=False, help="Show every adapter in the catalogue.")
+@click.option("--json", "as_json", is_flag=True, default=False, help="Machine-readable output (for scripts/agents).")
+@click.option("--project-root", default=".", show_default=True, help="Root of the project.")
+def adapter_list(available: bool, as_json: bool, project_root: str):
+    """Active adapters (or, with --available, the whole catalogue: built-in, ~/.agentfactory, .ai/config)."""
+    import json as _json
+
+    project_path = Path(project_root).resolve()
+    in_project = (project_path / HARNESS_ROOT).is_dir()
+    if not available and not in_project:
+        _assert_valid_project_root(project_root)
+    cat = _catalogue_or_fail(project_path if in_project else None)
+    current = adapters_mod.active(project_path, cat) if in_project else []
+    names = list(cat) if available else current
+    if as_json:
+        click.echo(_json.dumps({n: {**cat[n], "active": n in current} for n in names}, indent=2))
+        return
+    if not names:
+        _echo("No adapters active. Add one: agentfactory-gen adapter add <id>  (list: adapter list --available)")
+        return
+    width = max(len(n) for n in names)
+    for n in names:
+        mark = "*" if n in current else " "
+        files = ", ".join(cat[n]["root_files"])
+        _echo(f" {mark} {n:<{width}}  {files:<34} {cat[n].get('label', '')} [{cat[n]['source']}]")
+    if available:
+        _echo("\n * = active here. Add: agentfactory-gen adapter add <id>. Your own: .ai/config/adapters.json")
+
+
+def _load_completeness_threshold(adapter: str, ai_root: Path, fallback: int = 90) -> int:
     """Read per-adapter threshold from .ai/config/completeness.json.
 
-    Resolution order: adapter-specific → default key → 90.
-    Falls back to 90 on any read/parse error.
+    Resolution order: adapter-specific → default key → *fallback* (the adapter catalogue's value, #240).
+    Falls back to *fallback* on any read/parse error.
     """
     import json as _json
 
@@ -291,9 +380,9 @@ def _load_completeness_threshold(adapter: str, ai_root: Path) -> int:
     try:
         data = _json.loads(config_path.read_text(encoding="utf-8"))
         block = data.get("completeness", {})
-        return int(block.get("thresholds", {}).get(adapter, block.get("default", 90)))
+        return int(block.get("thresholds", {}).get(adapter, block.get("default", fallback)))
     except (FileNotFoundError, KeyError, ValueError, _json.JSONDecodeError):
-        return 90
+        return fallback
 
 
 def _adapter_completeness_gate(
@@ -319,7 +408,7 @@ def _adapter_completeness_gate(
 
     char_limit: int = config.get("skill_char_limit", 18_000)
     # Config file takes precedence over FORMAT_REGISTRY default
-    threshold: int = _load_completeness_threshold(name, ai_root)
+    threshold: int = _load_completeness_threshold(name, ai_root, config.get("completeness_threshold", 90))
     reports_dir = ai_root / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
 
@@ -426,14 +515,17 @@ def brief_cmd(project_root: str):
     ai_root = project_path / HARNESS_ROOT
 
     Librarian.update_harness_files(str(project_path))
+    for line in Librarian._sync_root_files(str(project_path)):
+        _echo(f"  {line}")
 
     context_path = ai_root / CONTEXT_FILE
     _echo(f"  [ok] {context_path.relative_to(project_path)}")
 
     adapters_root = ai_root / "adapters"
-    for adapter_name, config in _FORMAT_REGISTRY.items():
-        adapter_dir = adapters_root / adapter_name
-        brief_path = adapter_dir / config["output"]
+    cat = _catalogue_or_fail(project_path)
+    for adapter_name in adapters_mod.active(project_path, cat):
+        config = cat[adapter_name]
+        brief_path = adapters_root / adapter_name / config["output"]
         if brief_path.exists():
             root_files_str = ", ".join(config["root_files"])
             _echo(f"  [ok] {brief_path.relative_to(project_path)}  ({root_files_str})")

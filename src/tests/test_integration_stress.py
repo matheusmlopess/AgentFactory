@@ -234,7 +234,7 @@ class TestInitAlternatePrimary:
 
     def test_unknown_primary_fails(self, runner):
         with runner.isolated_filesystem():
-            r = runner.invoke(cli, ["init", "--primary", "cursor"])
+            r = runner.invoke(cli, ["init", "--primary", "not-a-real-tool"])  # cursor is a real adapter since #240
             assert r.exit_code != 0
 
 
