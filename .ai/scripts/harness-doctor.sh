@@ -110,18 +110,27 @@ check_milestones() {
 }
 
 check_adapter_wiring() {
-  local missing=0
-  for link in \
-    "${AI_ROOT}/adapters/claude/commands" \
-    "${AI_ROOT}/adapters/claude/skills" \
-    "${AI_ROOT}/adapters/gemini/tools" \
-    "${AI_ROOT}/adapters/codex/prompts"; do
-    if [[ ! -e "${link}" ]]; then
-      warn "Adapter symlink missing: ${link}"
-      missing=1
-    fi
-  done
-  [[ $missing -eq 0 ]] && ok "Adapter capability symlinks present"
+  # Capability links of the project's active adapters, read from the adapter catalogue (#240).
+  local listing
+  if ! listing=$(agentfactory-gen adapter list --json 2>/dev/null); then
+    warn "Adapter wiring not checked (agentfactory-gen not on PATH)"
+    return
+  fi
+  local missing
+  missing=$(printf '%s' "${listing}" | python3 -c '
+import json, os, sys
+root = sys.argv[1]
+for name, cfg in json.load(sys.stdin).items():
+    for link in cfg.get("wiring", {}):
+        path = os.path.join(root, ".ai", "adapters", name, link)
+        if not os.path.exists(path):
+            print(path)
+' ".")
+  if [[ -n "${missing}" ]]; then
+    while IFS= read -r link; do warn "Adapter symlink missing: ${link}"; done <<< "${missing}"
+  else
+    ok "Adapter capability symlinks present"
+  fi
 }
 
 check_skills_budget() {

@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # earlier tags, to tell a major release from a minor one
 
       - name: Compare tag with [project].version and CHANGELOG
         run: |
@@ -28,6 +30,11 @@ jobs:
             echo "::error::CHANGELOG.md has no '## [$TAG]' section for the release notes."
             exit 1
           fi
+
+      - name: A major release must reference updated user tests (CRAFT ADR 0008)
+        # Major = the first version number changes; while 0.x, a minor bump counts. The tag's CHANGELOG section then
+        # needs a line "User tests: craft-ecosystem docs/user-tests updated for <tag> (<commit or PR>)".
+        run: python3 scripts/release_checks.py user-tests --tag "${{ github.ref_name }}"
 
   tests:
     name: Tests (pre-release gate)

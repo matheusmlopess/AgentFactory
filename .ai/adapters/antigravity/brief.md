@@ -22,14 +22,14 @@ Shared context (read these to understand the project):
   .ai/agent-manifest.json   ← global agent registry
   .ai/memory/milestones.md  ← issue and milestone tracking
 
-All adapter briefs (same project, different CLI):
+Active adapters (same project, different tools):
 
-  claude   CLAUDE.md            → .ai/adapters/claude/brief.md
-  codex    AGENTS.md / CODEX.md → .ai/adapters/codex/brief.md
-  gemini   GEMINI.md            → .ai/adapters/gemini/brief.md
+  claude      CLAUDE.md            → .ai/adapters/claude/brief.md
+  codex       AGENTS.md / CODEX.md → .ai/adapters/codex/brief.md
+  gemini      GEMINI.md            → .ai/adapters/gemini/brief.md
   antigravity AGENTS.md            → .ai/adapters/antigravity/brief.md ← YOU ARE HERE
 
-If switching CLI: run `agentfactory-gen brief` to recompile all active adapter briefs.
+Using another tool: `agentfactory-gen adapter add <id>` (see `agentfactory-gen adapter list --available`).
 
 ## Project Context
 

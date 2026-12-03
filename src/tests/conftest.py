@@ -11,6 +11,18 @@ from pathlib import Path
 
 import pytest
 
+
+@pytest.fixture(autouse=True)
+def _classic_adapters(monkeypatch, request):
+    """Most suites were written when `init` always created the four classic adapters (claude, codex, gemini,
+    antigravity). Keep that for them through AGENTFACTORY_ADAPTERS; test_adapters.py checks the real default (#240).
+    """
+    if request.module.__name__.endswith("test_adapters"):
+        monkeypatch.delenv("AGENTFACTORY_ADAPTERS", raising=False)
+    else:
+        monkeypatch.setenv("AGENTFACTORY_ADAPTERS", "claude,codex,gemini,antigravity")
+
+
 # Behavior is keyed by markers inside the prompt itself, so one stub covers
 # every scenario: echo (default), empty output, provider error, hard failure.
 _FAKE_AGENT_SRC = """\

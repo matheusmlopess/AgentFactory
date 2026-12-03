@@ -8,120 +8,15 @@ import logging
 import os
 from pathlib import Path
 
+from .adapters import BUILTIN_ADAPTERS, LEGACY_ADAPTERS
 from .constants import CONTEXT_FILE, HARNESS_ROOT
 from .oracle import _run_preamble_oracle
 
 logger = logging.getLogger(__name__)
 
-_FORMAT_REGISTRY: dict[str, dict] = {
-    "claude": {
-        "output": "brief.md",
-        "header": "# AgentFactory Intelligence Brief — Claude Code",
-        "root_files": ["CLAUDE.md"],
-        "folder_symlink": ".claude",
-        "wiring": {
-            "skills": "../../skills",
-            "commands": "../../commands",
-        },
-        "config_file": "settings.json",
-        "config_default": "{}",
-        "skill_path_template": ".claude/skills/{name}/SKILL.md",
-        "command_prefix": "/",
-        "sections": {
-            "skills": "_fmt_skills_table",
-            "commands": "_fmt_commands_list",
-            "agents": "_fmt_agents_list",
-            "rules": "_fmt_rules_list",
-        },
-        "section_order": ["skills", "commands", "agents", "rules"],
-        # Per-skill character budget (bytes). Warn if SKILL.md exceeds this.
-        "skill_char_limit": 18_000,
-        # Completeness score threshold (0-100) for --check-completeness.
-        "completeness_threshold": 90,
-        # Max chars of AgentFactory.md preamble to inject into this brief.
-        "context_char_limit": 4_000,
-    },
-    "codex": {
-        "output": "brief.md",
-        "header": "# AgentFactory Intelligence Brief — Codex CLI",
-        "root_files": ["AGENTS.md", "CODEX.md"],
-        "folder_symlink": ".codex",
-        "wiring": {
-            "skills": "../../skills",
-            "prompts": "../../commands",
-        },
-        "config_file": "config.toml",
-        "config_default": 'model = "gpt-5.4"\n',
-        "skill_path_template": ".codex/skills/{name}/SKILL.md",
-        "command_prefix": "",
-        "sections": {
-            "skills": "_fmt_skills_blocks",
-            "commands": None,
-            "agents": "_fmt_agents_list",
-            "rules": "_fmt_rules_list",
-        },
-        "section_order": ["skills", "agents", "rules"],
-        # Codex has a tighter context window — stricter per-skill budget.
-        "skill_char_limit": 10_000,
-        "completeness_threshold": 95,
-        "context_char_limit": 2_000,
-    },
-    "gemini": {
-        "output": "brief.md",
-        "header": "# AgentFactory Intelligence Brief — Gemini CLI",
-        "root_files": ["GEMINI.md"],
-        "folder_symlink": ".gemini",
-        "wiring": {
-            # Gemini CLI scans .gemini/skills/ (renamed from .gemini/tools/ in 2026 open-standard alignment)
-            "skills": "../../skills",
-        },
-        "config_file": "config.json",
-        "config_default": "{}",
-        "skill_path_template": ".gemini/skills/{name}/SKILL.md",
-        "command_prefix": "",
-        "sections": {
-            "skills": "_fmt_skills_tools",
-            "commands": None,
-            "agents": "_fmt_agents_list",
-            "rules": "_fmt_rules_list",
-        },
-        "section_order": ["skills", "agents", "rules"],
-        "skill_char_limit": 18_000,
-        "completeness_threshold": 90,
-        "context_char_limit": 4_000,
-    },
-    "antigravity": {
-        "output": "brief.md",
-        "header": "# AgentFactory Intelligence Brief — Antigravity CLI",
-        # Antigravity (agy) reads both AGENTS.md and GEMINI.md (GEMINI.md wins when
-        # both exist). GEMINI.md is owned by the gemini adapter, so this adapter
-        # claims AGENTS.md — the cross-tool open-standard context file. At init,
-        # codex (earlier in the registry) wins AGENTS.md; an explicit
-        # 'adapter add antigravity' re-points it.
-        "root_files": ["AGENTS.md"],
-        "folder_symlink": ".agents",
-        "wiring": {
-            # .agents/skills is the cross-agent open-standard scan path (agentskills.io)
-            "skills": "../../skills",
-            # Antigravity workspace rules live in .agents/rules/
-            "rules": "../../rules",
-        },
-        "config_file": "mcp_config.json",
-        "config_default": '{\n  "mcpServers": {}\n}\n',
-        "skill_path_template": ".agents/skills/{name}/SKILL.md",
-        "command_prefix": "",
-        "sections": {
-            "skills": "_fmt_skills_tools",
-            "commands": None,
-            "agents": "_fmt_agents_list",
-            "rules": "_fmt_rules_list",
-        },
-        "section_order": ["skills", "agents", "rules"],
-        "skill_char_limit": 18_000,
-        "completeness_threshold": 90,
-        "context_char_limit": 4_000,
-    },
-}
+# The built-in adapter catalogue (#240). Per-project views, with user and project adapter files merged in, come from
+# `agent_gen.core.adapters.catalogue(project_root)`; this name stays for existing callers.
+_FORMAT_REGISTRY: dict[str, dict] = BUILTIN_ADAPTERS
 
 
 def _fmt_skills_table(skills: list, config: dict) -> str:
@@ -192,7 +87,7 @@ def _fmt_rules_list(rules: list, config: dict) -> str:
     return "\n".join(["## Behavior Rules", *(f"- {r['summary']}" for r in rules)])
 
 
-def _fmt_harness_identity(adapter_name: str) -> str:
+def _fmt_harness_identity(adapter_name: str, adapters: dict[str, dict] | None = None) -> str:
     """Universal harness identity block — injected into every adapter brief.
 
     Tells any AI agent (regardless of which CLI it is running in) that this
@@ -219,17 +114,20 @@ def _fmt_harness_identity(adapter_name: str) -> str:
         f"  {HARNESS_ROOT}/agent-manifest.json   ← global agent registry",
         f"  {HARNESS_ROOT}/memory/milestones.md  ← issue and milestone tracking",
         "",
-        "All adapter briefs (same project, different CLI):",
+        "Active adapters (same project, different tools):",
         "",
     ]
-    for name, cfg in _FORMAT_REGISTRY.items():
+    if adapters is None:  # callers without a project: the classic four
+        adapters = {k: BUILTIN_ADAPTERS[k] for k in LEGACY_ADAPTERS}
+    width = max((len(n) for n in adapters), default=8)
+    for name, cfg in adapters.items():
         root_files = cfg.get("root_files", [])
         root_display = " / ".join(root_files) if root_files else cfg["output"]
         marker = " ← YOU ARE HERE" if name == adapter_name else ""
-        lines.append(f"  {name:<8} {root_display:<20} → {HARNESS_ROOT}/adapters/{name}/{cfg['output']}{marker}")
+        lines.append(f"  {name:<{width}} {root_display:<20} → {HARNESS_ROOT}/adapters/{name}/{cfg['output']}{marker}")
     lines += [
         "",
-        "If switching CLI: run `agentfactory-gen brief` to recompile all active adapter briefs.",
+        "Using another tool: `agentfactory-gen adapter add <id>` (see `agentfactory-gen adapter list --available`).",
     ]
     return "\n".join(lines)
 

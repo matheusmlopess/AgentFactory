@@ -75,7 +75,8 @@ from typing import Protocol
 _CONFIG_PATH = ".ai/config/completeness.json"
 _DEFAULT_THRESHOLD = 90
 
-_ADAPTER_CHAR_LIMITS: dict[str, int] = {"claude": 18_000, "codex": 10_000, "gemini": 18_000}
+# Fallback when agent_gen isn't importable; the adapter catalogue (#240) is the source of truth.
+_ADAPTER_CHAR_LIMITS: dict[str, int] = {"claude": 18_000, "codex": 10_000, "gemini": 18_000, "antigravity": 18_000}
 _DEFAULT_CHAR_LIMIT = 18_000
 
 _USER_CONFIG = Path(".ai/config/user.json")
@@ -312,6 +313,14 @@ def load_threshold(adapter: str | None, config_path: str = _CONFIG_PATH) -> int:
 
 def load_char_limit(adapter: str | None) -> int:
     """Return char limit for adapter (mirrors librarian.py _FORMAT_REGISTRY values)."""
+    try:  # the adapter catalogue (built-in + ~/.agentfactory + .ai/config/adapters.json), when agentfactory-gen is installed
+        from agent_gen.core.adapters import catalogue
+
+        entry = catalogue(Path.cwd()).get(adapter or "")
+        if entry:
+            return int(entry.get("skill_char_limit", _DEFAULT_CHAR_LIMIT))
+    except Exception:  # noqa: BLE001 - standalone use: fall back to the built-in table below
+        pass
     return _ADAPTER_CHAR_LIMITS.get(adapter or "", _DEFAULT_CHAR_LIMIT)
 
 
