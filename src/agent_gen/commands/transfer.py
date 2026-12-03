@@ -29,7 +29,7 @@ from ..librarian import (
 )
 from . import _remote
 from ._group import _echo, cli
-from ._paths import _agent_root, _assert_valid_project_root, _assert_within_root
+from ._paths import _assert_valid_project_root, _assert_within_root, _existing_agent_root
 from ._sources import _clone_and_prepare, _find_agent_dir, _normalize_git_url, _verify_publisher_signature
 
 
@@ -75,7 +75,7 @@ def import_skill(path: str, target_agent: str, project_root: str):
         Librarian.update_harness_files(str(project_path))
         return
 
-    target_root = _agent_root(target_agent)
+    target_root = _existing_agent_root(target_agent)
     if not target_root.exists():
         _echo(f"[librarian] Target agent '{target_agent}' not found at {target_root}.", err=True)
         sys.exit(1)
@@ -191,8 +191,7 @@ def import_agent(
         raise click.UsageError("ZIP_PATH, --from-git, and --from-registry are mutually exclusive.")
     if not sources:
         raise click.UsageError("Provide either ZIP_PATH, --from-git URL, or --from-registry SLUG.")
-    if project_root != ".":
-        _assert_valid_project_root(project_root)  # #143
+    _assert_valid_project_root(project_root)  # #143, also for the current folder: never unpack outside a project
 
     bundle, registry_entry, cleanup = _resolve_bundle(zip_path, from_git, from_registry, checksum)
     try:
@@ -284,7 +283,10 @@ def _verify_bundle(bundle, checksum, signature_file, signer, allowed_signers, re
 
 def _inspect_bundle(bundle: Path) -> tuple[str, dict, dict]:
     """Step 3: (agent name, manifest as shipped, inspection info) — nothing is unpacked (#141 / #146)."""
-    info = _inspect_zip(bundle)
+    try:
+        info = _inspect_zip(bundle)
+    except zipfile.BadZipFile as exc:
+        raise click.ClickException(f"{bundle} is not a Portable Unit ZIP ({exc}).") from exc
     if not info["has_manifest"]:
         _echo("[librarian] Invalid bundle — agent-manifest.json missing from ZIP.", err=True)
         sys.exit(1)

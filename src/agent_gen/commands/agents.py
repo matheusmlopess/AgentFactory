@@ -15,7 +15,7 @@ from ..librarian import (
 )
 from . import _remote
 from ._group import _echo, cli
-from ._paths import _agent_root, _assert_within_root
+from ._paths import _agent_root, _assert_within_root, _existing_agent_root
 
 
 @cli.command()
@@ -73,7 +73,7 @@ def describe(name: str, desc: str, plan: str, project_root: str):
     """
     Update agent metadata (description, orchestration plan).
     """
-    root = _agent_root(name, project_root)
+    root = _existing_agent_root(name, project_root)
     librarian = Librarian(str(root))
 
     try:
@@ -107,7 +107,7 @@ def uninstall(name: str, project_root: str):
     """
     Remove an agent and its registration.
     """
-    root = _agent_root(name, project_root)
+    root = _existing_agent_root(name, project_root)
     librarian = Librarian(str(root))
 
     if not root.exists():
@@ -142,7 +142,7 @@ def audit(name: str, fix: bool, project_root: str):
     """
     Check an agent for integrity drift and missing metadata.
     """
-    root = _agent_root(name, project_root)
+    root = _existing_agent_root(name, project_root)
     librarian = Librarian(str(root))
 
     _echo(f"[librarian] Auditing '{name}'...")
@@ -240,7 +240,7 @@ def wrap(name: str, out: str, print_path: bool, sign_key: str | None, project_ro
     """
     Validate and bundle an agent into a portable .zip package.
     """
-    root = _agent_root(name, project_root)
+    root = _existing_agent_root(name, project_root)
     librarian = Librarian(str(root))
 
     _echo(f"[librarian] Syncing manifest for '{name}'...")
@@ -259,8 +259,9 @@ def wrap(name: str, out: str, print_path: bool, sign_key: str | None, project_ro
 
     _echo("[librarian] Audit passed.")
 
+    Path(out).expanduser().mkdir(parents=True, exist_ok=True)  # a new --out folder is created, not an error
     try:
-        archive = librarian.wrap(out)
+        archive = librarian.wrap(str(Path(out).expanduser()))
     except FileNotFoundError as exc:
         _echo(f"[librarian] {exc}", err=True)
         sys.exit(1)
@@ -302,7 +303,7 @@ def wrap(name: str, out: str, print_path: bool, sign_key: str | None, project_ro
 @click.option("--tag", "tags", multiple=True, metavar="TAG", help="Discovery tag (repeatable).")
 def publish(name: str, version_override: str, tags: tuple, project_root: str):
     """Upload a wrapped agent to the public registry."""
-    root = _agent_root(name, project_root)
+    root = _existing_agent_root(name, project_root)
     librarian = Librarian(str(root))
     manifest = librarian._load_manifest()
 

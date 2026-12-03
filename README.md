@@ -1,5 +1,5 @@
 # AgentFactory
-<!-- version: 2.13.0 -->
+<!-- version: 2.14.0 -->
 
 A Python CLI (`agentfactory-gen`) for building, packaging, and deploying AI agents
 as portable, framework-agnostic units. The web platform lives at
@@ -120,6 +120,9 @@ agentfactory-gen adapter add codex
 # 7. Recompile all active adapter briefs
 agentfactory-gen brief
 ```
+
+Run these inside the project folder (the one that contains `.ai/`), or pass `--project-root <folder>`. Run from
+somewhere else, a command tells you which projects are nearby instead of guessing.
 
 ---
 
