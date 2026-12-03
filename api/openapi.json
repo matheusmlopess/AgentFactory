@@ -740,6 +740,7 @@
           },
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "ZIP built by `agentfactory-gen wrap`"
