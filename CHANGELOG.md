@@ -1,5 +1,5 @@
 # Changelog
-<!-- version: 2.11.0 -->
+<!-- version: 2.12.0 -->
 
 ## [Unreleased]
 
@@ -19,6 +19,12 @@
   run-record contract. The CRAFT conformance fixtures are vendored in `src/tests/fixtures/craft/` and tested.
 
 ### Fixed
+- Commands run outside a project (the folder with `.ai/`) now say so instead of printing a `FileNotFoundError`
+  traceback: the error names the project you're inside, or the projects below the current folder (marking those that
+  have the agent), and how to run it there. `deploy` and `import` no longer create a stray `.ai/` outside a project.
+  A misspelled agent name lists the agents that exist. (Found in user testing.)
+- `wrap --out <folder>` creates the folder when it doesn't exist, instead of failing with `[Errno 2]`.
+- `import <file>` of something that isn't a ZIP is a one-line error ("is not a Portable Unit ZIP"), not a traceback.
 - The agent registry in README and the briefs links to the first doc an agent lists in `resources.docs` that
   exists, and omits the link when there is none, instead of a `docs/CLAUDE.md` that usually doesn't exist (#198).
 - `orchestrate validate` / `run` reject a canonical plan of an unknown version (`craft-plan/9.9`) instead of reading

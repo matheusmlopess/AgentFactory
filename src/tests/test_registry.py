@@ -17,7 +17,8 @@ AGENTS = f"{HARNESS_ROOT}/agents"
 
 
 def _setup_agent(runner, name: str, description: str = "A test agent") -> None:
-    """Deploy and describe an agent in the current isolated filesystem."""
+    """Deploy and describe an agent in the current isolated filesystem (a project, as in real use)."""
+    runner.invoke(cli, ["init"])
     runner.invoke(cli, ["deploy", name])
     Path(f"{AGENTS}/{name}/skills/skill.md").touch()
     if description:
@@ -40,6 +41,7 @@ class TestPublishCommand(unittest.TestCase):
     def test_publish_missing_description_fails(self):
         """publish should reject a manifest with an empty description."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             runner = self.runner
             runner.invoke(cli, ["deploy", "nodesc-agent"])
             Path(f"{AGENTS}/nodesc-agent/skills/skill.md").touch()
@@ -139,6 +141,7 @@ class TestImportFromRegistry(unittest.TestCase):
         }
 
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             with patch("agent_gen.commands._remote._registry_fetch", return_value=(entry, zip_bytes)) as mock_fetch:
                 result = self.runner.invoke(cli, ["import", "--from-registry", "reg-agent"])
 
@@ -156,6 +159,7 @@ class TestImportFromRegistry(unittest.TestCase):
         }
 
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             with patch("agent_gen.commands._remote._registry_fetch", return_value=(entry, zip_bytes)) as mock_fetch:
                 result = self.runner.invoke(cli, ["import", "--from-registry", "pinned-agent@1.2.0"])
 
@@ -165,6 +169,7 @@ class TestImportFromRegistry(unittest.TestCase):
     def test_import_mutual_exclusion(self):
         """Mixing --from-registry and --from-git should be rejected."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             result = self.runner.invoke(
                 cli, ["import", "--from-registry", "some-agent", "--from-git", "https://example.com/agent.git"]
             )
@@ -174,6 +179,7 @@ class TestImportFromRegistry(unittest.TestCase):
     def test_import_no_source_fails(self):
         """import with no source should print a usage error."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             result = self.runner.invoke(cli, ["import"])
             self.assertNotEqual(result.exit_code, 0)
 
@@ -187,6 +193,7 @@ class TestImportFromRegistry(unittest.TestCase):
         }
 
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             with patch("agent_gen.commands._remote._registry_fetch", return_value=(entry, zip_bytes)):
                 result = self.runner.invoke(cli, ["--quiet", "import", "--from-registry", "quiet-reg-agent"])
 

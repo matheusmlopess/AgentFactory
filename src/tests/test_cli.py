@@ -17,6 +17,7 @@ class TestCliCommands(unittest.TestCase):
 
     def test_e2e_lifecycle(self):
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             # Deploy
             result = self.runner.invoke(cli, ["deploy", "test-agent"])
             self.assertEqual(result.exit_code, 0)
@@ -130,6 +131,7 @@ class TestCliCommands(unittest.TestCase):
 
     def test_import_skill_directory(self):
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             # 1. Setup target agent
             self.runner.invoke(cli, ["deploy", "target-agent"])
 
@@ -156,6 +158,7 @@ class TestCliCommands(unittest.TestCase):
 
     def test_import_skill_zip(self):
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             import zipfile
 
             # 1. Setup target agent
@@ -227,6 +230,7 @@ class TestCliCommands(unittest.TestCase):
     def test_describe_plan_sets_orchestration_plan(self):
         """#47: describe --plan stores orchestration_plan in manifest."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "plan-agent"])
             plan_rel = "orchestration/plan.json"
             os.makedirs(f"{AGENTS}/plan-agent/orchestration", exist_ok=True)
@@ -242,6 +246,7 @@ class TestCliCommands(unittest.TestCase):
     def test_describe_plan_warns_nonexistent_path(self):
         """#43/#47: describe --plan emits a warning when the path does not exist."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "plan-agent"])
             result = self.runner.invoke(cli, ["describe", "plan-agent", "--plan", "orchestration/missing.json"])
             self.assertEqual(result.exit_code, 0)
@@ -252,6 +257,7 @@ class TestCliCommands(unittest.TestCase):
     def test_wrap_out_option(self):
         """#48: wrap --out <dir> places the zip in the specified directory."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "out-agent"])
             Path(f"{AGENTS}/out-agent/skills/demo.md").write_text("hi")
 
@@ -287,6 +293,7 @@ class TestCliCommands(unittest.TestCase):
     def test_import_from_git_invalid_url(self):
         """#50/#58: import --from-git rejects URLs with invalid scheme."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             result = self.runner.invoke(cli, ["import", "--from-git", "ftp://evil.com/repo"])
             self.assertNotEqual(result.exit_code, 0)
             self.assertIn("Invalid git URL", result.output)
@@ -329,6 +336,7 @@ class TestCliCommands(unittest.TestCase):
     def test_deploy_duplicate_name_fails(self):
         """deploy exits non-zero when agent already exists."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "dup-agent"])
             result = self.runner.invoke(cli, ["deploy", "dup-agent"])
             self.assertNotEqual(result.exit_code, 0)
@@ -337,13 +345,15 @@ class TestCliCommands(unittest.TestCase):
     def test_uninstall_nonexistent_agent_fails(self):
         """uninstall exits non-zero for an agent that doesn't exist."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])
             result = self.runner.invoke(cli, ["uninstall", "ghost-agent"])
             self.assertNotEqual(result.exit_code, 0)
-            self.assertIn("not found", result.output)
+            self.assertIn("no agent 'ghost-agent'", result.output)
 
     def test_uninstall_abort_on_no(self):
         """uninstall aborts cleanly when user declines confirmation."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "abort-agent"])
             result = self.runner.invoke(cli, ["uninstall", "abort-agent"], input="n\n")
             self.assertEqual(result.exit_code, 0)
@@ -353,6 +363,7 @@ class TestCliCommands(unittest.TestCase):
     def test_audit_clean_agent_passes(self):
         """audit exits 0 and prints clean message for a valid agent."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "clean-agent"])
             result = self.runner.invoke(cli, ["audit", "clean-agent"])
             self.assertEqual(result.exit_code, 0)
@@ -361,6 +372,7 @@ class TestCliCommands(unittest.TestCase):
     def test_audit_broken_resource_fails(self):
         """audit exits 1 and reports broken resource when a tracked file is deleted."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "broken-agent"])
             # Write a file, sync it into the manifest, then delete it
             skill_file = Path(f"{AGENTS}/broken-agent/skills/gone.md")
@@ -375,24 +387,28 @@ class TestCliCommands(unittest.TestCase):
     def test_import_no_args_fails(self):
         """import with no ZIP_PATH and no --from-git exits with usage error."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             result = self.runner.invoke(cli, ["import"])
             self.assertNotEqual(result.exit_code, 0)
 
     def test_import_both_args_fails(self):
         """import with both ZIP_PATH and --from-git exits with usage error."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             result = self.runner.invoke(cli, ["import", "x.zip", "--from-git", "https://github.com/u/r"])
             self.assertNotEqual(result.exit_code, 0)
 
     def test_import_missing_zip_fails(self):
         """import with a non-existent zip path exits non-zero."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             result = self.runner.invoke(cli, ["import", "does-not-exist.zip"])
             self.assertNotEqual(result.exit_code, 0)
 
     def test_import_agent_already_exists_fails(self):
         """import fails when an agent with the same name already exists."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             # Create, wrap, uninstall, reinstall, then try to import again
             self.runner.invoke(cli, ["deploy", "dupe-import"])
             Path(f"{AGENTS}/dupe-import/skills/x.md").write_text("x")
@@ -423,6 +439,7 @@ class TestCliCommands(unittest.TestCase):
     def test_import_skill_path_not_found_fails(self):
         """import-skill exits non-zero when the given path does not exist."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "target"])
             result = self.runner.invoke(cli, ["import-skill", "no-such-skill", "--to", "target"])
             self.assertNotEqual(result.exit_code, 0)
@@ -739,6 +756,7 @@ class TestWave1Fixes(unittest.TestCase):
     def test_audit_untracked_files_exits_zero(self):
         """audit exits 0 when files exist on disk but are not yet in the manifest."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "untrack-agent"])
             # Add a file without syncing — it becomes 'untracked'
             Path(f"{AGENTS}/untrack-agent/docs/extra.md").write_text("# extra\n<!-- version: 1.0.0 -->")
@@ -749,6 +767,7 @@ class TestWave1Fixes(unittest.TestCase):
     def test_audit_broken_resource_still_fatal(self):
         """audit still exits 1 for broken resources even after the #132 fix."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "broken2"])
             skill_file = Path(f"{AGENTS}/broken2/skills/gone.md")
             skill_file.write_text("gone")
@@ -763,6 +782,7 @@ class TestWave1Fixes(unittest.TestCase):
     def test_wrap_print_path_outputs_zip_path(self):
         """wrap --print-path prints only the archive path to stdout."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "printpath-agent"])
             Path(f"{AGENTS}/printpath-agent/skills/s.md").write_text("# s\n<!-- version: 1.0.0 -->")
             result = self.runner.invoke(cli, ["wrap", "printpath-agent", "--print-path"])
@@ -774,6 +794,7 @@ class TestWave1Fixes(unittest.TestCase):
     def test_wrap_print_path_with_quiet_still_outputs_path(self):
         """--print-path emits the path even when --quiet is set."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "q-agent"])
             Path(f"{AGENTS}/q-agent/skills/s.md").write_text("# s\n<!-- version: 1.0.0 -->")
             result = self.runner.invoke(cli, ["-q", "wrap", "q-agent", "--print-path"])
@@ -785,6 +806,7 @@ class TestWave1Fixes(unittest.TestCase):
     def test_import_project_root_conflict_detected(self):
         """import --project-root detects agent conflict in the target, not CWD."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             import shutil
 
             # Build a minimal agent ZIP
@@ -851,6 +873,7 @@ class TestWave1Fixes(unittest.TestCase):
         Open standard requires name + description. version and triggers are optional.
         """
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "validate-agent"])
             skill_dir = Path("bad-skill")
             skill_dir.mkdir()
@@ -863,6 +886,7 @@ class TestWave1Fixes(unittest.TestCase):
     def test_import_skill_open_standard_minimal_succeeds(self):
         """import-skill accepts open-standard skills with only name + description."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "validate-agent"])
             skill_dir = Path("open-skill")
             skill_dir.mkdir()
@@ -894,6 +918,7 @@ class TestWave2Security(unittest.TestCase):
     def test_save_manifest_atomic_tmp_absent_after_success(self):
         """After a successful save, no .tmp file should remain next to the manifest."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "atomic-agent"])
             manifest_path = Path(f"{AGENTS}/atomic-agent/agent-manifest.json")
             tmp_path = manifest_path.with_suffix(".json.tmp")
@@ -968,6 +993,7 @@ class TestWave2Security(unittest.TestCase):
     def test_wrap_emits_sha256_sidecar(self):
         """wrap produces a .sha256 sidecar alongside the ZIP."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "hash-agent"])
             Path(f"{AGENTS}/hash-agent/docs/r.md").write_text("x")
             self.runner.invoke(cli, ["wrap", "hash-agent"])
@@ -1048,6 +1074,7 @@ class TestGapMitigations(unittest.TestCase):
     def test_audit_fix_resolves_untracked_files(self):
         """audit --fix syncs untracked files into the manifest and exits 0."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "fix-agent"])
             # Add a file without syncing → untracked
             Path(f"{AGENTS}/fix-agent/skills/new.md").write_text("new skill")
@@ -1066,6 +1093,7 @@ class TestGapMitigations(unittest.TestCase):
     def test_audit_fix_does_not_hide_broken_resources(self):
         """audit --fix still exits 1 when broken (missing) resources are present."""
         with self.runner.isolated_filesystem():
+            self.runner.invoke(cli, ["init"])  # commands need a project (no stray .ai/ outside one)
             self.runner.invoke(cli, ["deploy", "fix-broken"])
             skill_file = Path(f"{AGENTS}/fix-broken/skills/gone.md")
             skill_file.write_text("temp")
