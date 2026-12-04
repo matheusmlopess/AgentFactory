@@ -17,7 +17,7 @@ jobs:
       run:
         working-directory: crates/craft-contracts
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -33,7 +33,7 @@ jobs:
         run: cargo test
       - name: Build WASM (webapp)
         run: cargo install wasm-pack --locked && wasm-pack build --target web -- --features wasm
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Build agent_gen with the Rust core and run its tests on the CRAFT fixtures
