@@ -53,3 +53,7 @@ crates/*/pkg/
 # Rust core built in place by `pip install -e .` (maturin)
 src/agent_gen/_contracts*.so
 src/agent_gen/_contracts*.pyd
+
+# Reference repos: .refs is a link to a central sources folder (.ai/rules/reference-repos.md)
+.refs
+.refs/
