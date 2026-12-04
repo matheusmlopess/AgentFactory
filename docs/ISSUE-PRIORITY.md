@@ -1,7 +1,7 @@
 # Issue Priority Report
 <!-- version: 1.0.0 -->
-<!-- generated: 2026-12-03 14:06 UTC -->
-<!-- open-issues: 35 -->
+<!-- generated: 2026-12-04 16:02 UTC -->
+<!-- open-issues: 39 -->
 
 Living priority matrix — regenerated automatically on every push to `main`.
 Priority and effort come from the `p0`–`p3` and `size:S|M|L` labels.
@@ -13,10 +13,10 @@ Source: `.ai/scripts/generate-priority-report.py`  |  Spec: `docs/ISSUE-PRIORITY
   ┌──────────────────┬───────────────────────────────────────────┐
   │  Track           │  Issues                                    │
   ├──────────────────┼───────────────────────────────────────────┤
-  │  Harness / CLI   │  #137  #138  #139  #145  #147  #148  #149  #150  #151  #152  #153  #154  #155  #156  #157  #158  #159  #160  #161  #162  #163  #164  #165  #166  #167  #168  #169  #170  #171  #172  #173  #178│
+  │  Harness / CLI   │  #137  #138  #139  #145  #147  #148  #149  #150  #151  #152  #153  #154  #155  #156  #157  #158  #159  #160  #161  #162  #163  #164  #165  #166  #167  #168  #169  #170  #171  #172  #173  #178  #244│
   │  Webapp / UI     │                                             │
   │  Platform Core   │  #192  #203                                 │
-  │  Platform Upper  │  #200                                       │
+  │  Platform Upper  │  #200  #240  #241  #243                     │
   └──────────────────┴───────────────────────────────────────────┘
 ```
 
@@ -60,6 +60,10 @@ Source: `.ai/scripts/generate-priority-report.py`  |  Spec: `docs/ISSUE-PRIORITY
   #192    —                         —                         api: production readiness (database, containe
   #200    —                         —                         spike: shared Rust contracts core (validation
   #203    —                         —                         ops: deploy the API (api.agentfactory.dev)
+  #240    —                         —                         Vendor-neutral adapters: catalogue, user-defi
+  #241    —                         —                         orchestrate: presets for catalogued CLIs (Kim
+  #243    —                         —                         Create and summon agents from your own plugin
+  #244    —                         —                         af summon: create, equip and launch a project
 ```
 
 ## Priority Waves
@@ -103,6 +107,10 @@ Source: `.ai/scripts/generate-priority-report.py`  |  Spec: `docs/ISSUE-PRIORITY
   #172    p3   small     Harness / CLI     —                     [Codex] Tracking issue for Codex adapter alig
   #173    p3   medium    Harness / CLI     —                     [Gemini] Tracking issue for Gemini adapter al
   #200    p3   large     Platform Upper    —                     spike: shared Rust contracts core (validation
+  #240    —    ?         Platform Upper    —                     Vendor-neutral adapters: catalogue, user-defi
+  #241    —    ?         Platform Upper    —                     orchestrate: presets for catalogued CLIs (Kim
+  #243    —    ?         Platform Upper    —                     Create and summon agents from your own plugin
+  #244    —    ?         Harness / CLI     —                     af summon: create, equip and launch a project
 ```
 
 ### Wave 2 — After Wave 1
@@ -134,5 +142,5 @@ Key dependencies that span tracks — these are the critical path risks:
 
 ---
 
-_Generated 2026-12-03 14:06 UTC by `generate-priority-report.py`._
+_Generated 2026-12-04 16:02 UTC by `generate-priority-report.py`._
 _Run manually: `python3 .ai/scripts/generate-priority-report.py`_
