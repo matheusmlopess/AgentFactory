@@ -90,6 +90,7 @@ Claude, Codex, and Gemini share the same `.ai/` directory for shared context wit
 - **Version Markers:** Every `.md` file MUST have a version marker.
 - **Branches:** Create a feature branch for every task.
 - **Create at init:** Every project must have `.ai/memory/milestones.md` scaffolded by `agentfactory-gen init`. It is the single source of truth for all issue and work-item tracking.
+- **Before every plan:** read every `.refs/*/index.yml` (`for f in .refs/*/index.yml; do cat "$f"; done`); cite `<repo>/<path>:<line>` for every borrowed idea; never copy reference code into `src/`.
 - **Secrets:** Never log, print, or commit API keys or secrets.
 - **Skill Briefing:** Skill metadata used in compiled briefs must stay brief-safe: keep `description` to a short summary line and `triggers` or `when_to_use` to a short invocation hint instead of procedural detail.
 - **Coverage:** Aim for 80%+ test coverage for new logic.
