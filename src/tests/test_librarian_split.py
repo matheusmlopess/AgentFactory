@@ -1,10 +1,10 @@
 """#189: librarian.py split into agent_gen.core — the public surface, logging and the zip inspection fix."""
 
-import json
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from click.testing import CliRunner
 
 from agent_gen import librarian
@@ -95,21 +95,17 @@ def test_librarian_keeps_every_method():
     assert [m for m in OLD_METHODS if not hasattr(Librarian, m)] == []
 
 
-def test_unreadable_zip_member_is_treated_as_executable(tmp_path):
-    z = tmp_path / "u.zip"
-    with zipfile.ZipFile(z, "w") as zf:
-        zf.writestr("agent-manifest.json", json.dumps({"name": "u", "version": "1.0.0"}))
-        zf.writestr("commands/run.md", "harmless")
-    real_open = zipfile.ZipFile.open
+def test_unreadable_zip_member_is_treated_as_executable():
+    # commands/packed uses a compression method nothing here reads (CRAFT fixture, ADR 0007).
+    unit = Path(__file__).parent / "fixtures" / "craft" / "units" / "unparseable.zip"
+    assert "commands/packed" in _inspect_zip(unit)["executable_files"]
 
-    def flaky_open(self, name, *a, **kw):
-        if name == "commands/run.md":
-            raise RuntimeError("encrypted member")
-        return real_open(self, name, *a, **kw)
 
-    with patch.object(zipfile.ZipFile, "open", flaky_open):
-        info = _inspect_zip(z)
-    assert "commands/run.md" in info["executable_files"]
+def test_a_file_that_is_not_a_zip_raises_bad_zip(tmp_path):
+    bogus = tmp_path / "u.zip"
+    bogus.write_bytes(b"PK not really")
+    with pytest.raises(zipfile.BadZipFile):
+        _inspect_zip(bogus)
 
 
 def test_library_warnings_reach_the_cli_and_quiet_hides_them(tmp_path):

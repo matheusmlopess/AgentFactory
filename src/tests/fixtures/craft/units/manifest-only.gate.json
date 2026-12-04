@@ -1,0 +1,11 @@
+{
+  "about": "a manifest without any of skills/ commands/ docs/ scripts/ orchestration/: structure not ok",
+  "names": [
+    "agent-manifest.json",
+    "README.md"
+  ],
+  "has_manifest": true,
+  "structure_ok": false,
+  "scripts": [],
+  "executable_files": []
+}

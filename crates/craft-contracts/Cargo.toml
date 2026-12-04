@@ -16,5 +16,9 @@ python = ["dep:pyo3"]
 
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
+# Unit import gate (ADR 0007): read-only ZIP access; pure-Rust inflate so the WASM build works too.
+# "deflate" would add zopfli (a compressor we never use, Rust 1.88+); inflate only, pure-Rust backend for WASM.
+zip = { version = "2", default-features = false, features = ["deflate-flate2", "flate2"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 wasm-bindgen = { version = "0.2", optional = true }
 pyo3 = { version = "0.22", features = ["extension-module", "abi3-py311"], optional = true }

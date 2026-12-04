@@ -1,0 +1,14 @@
+{
+  "about": "manifest + skills/docs; a #! file outside commands/ and orchestration/ is not gated",
+  "names": [
+    "agent-manifest.json",
+    "skills/",
+    "skills/demo/SKILL.md",
+    "skills/demo/helper.sh",
+    "docs/readme.md"
+  ],
+  "has_manifest": true,
+  "structure_ok": true,
+  "scripts": [],
+  "executable_files": []
+}

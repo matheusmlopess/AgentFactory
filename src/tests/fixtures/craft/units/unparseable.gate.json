@@ -1,0 +1,17 @@
+{
+  "about": "a workflow that can't be parsed, and a member that can't be read, are gated",
+  "names": [
+    "agent-manifest.json",
+    "orchestration/broken.plan.json",
+    "orchestration/list.plan.json",
+    "commands/packed"
+  ],
+  "has_manifest": true,
+  "structure_ok": true,
+  "scripts": [],
+  "executable_files": [
+    "commands/packed",
+    "orchestration/broken.plan.json",
+    "orchestration/list.plan.json"
+  ]
+}

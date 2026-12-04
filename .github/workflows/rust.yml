@@ -2,10 +2,10 @@ name: Rust (craft-contracts)
 
 on:
   pull_request:
-    paths: ["crates/**", "pyproject.toml", "src/tests/fixtures/craft/**", "src/tests/test_rust_core.py", "src/agent_gen/orchestrate/**", ".github/workflows/rust.yml"]
+    paths: ["crates/**", "pyproject.toml", "src/tests/fixtures/craft/**", "src/tests/test_rust_core.py", "src/agent_gen/orchestrate/**", "src/agent_gen/core/safety.py", "src/tests/test_craft_fixtures.py", ".github/workflows/rust.yml"]
   push:
     branches: [main]
-    paths: ["crates/**", "src/tests/fixtures/craft/**", "src/agent_gen/orchestrate/**"]
+    paths: ["crates/**", "src/tests/fixtures/craft/**", "src/agent_gen/orchestrate/**", "src/agent_gen/core/safety.py"]
 
 permissions:
   contents: read
@@ -40,4 +40,4 @@ jobs:
         working-directory: .
         run: |
           python -m pip install -e ".[dev]"
-          python -m pytest -q --no-cov src/tests/test_rust_core.py src/tests/test_orchestrate_canonical.py
+          python -m pytest -q --no-cov src/tests/test_rust_core.py src/tests/test_orchestrate_canonical.py src/tests/test_craft_fixtures.py src/tests/test_orchestrate_units.py

@@ -6,6 +6,10 @@
 ### Added
 - Canonical plans (`craft-plan/*`) are validated by the Rust core (`crates/craft-contracts`, CRAFT ADR 0006), on both
   `orchestrate validate` and loading. The same crate checks plans and run records in the webapp (WebAssembly).
+- The unit import gate (`_inspect_zip`: what in a Portable Unit ZIP could run) is the Rust core's `inspect_unit`
+  (CRAFT ADR 0007, Rust R2), also exported to WebAssembly as `inspectUnit` for the webapp. The CRAFT unit ZIP fixtures
+  (contracts 0.3.0) are vendored and tested in pytest and `cargo test`. The Python copy of the rules is gone; a file
+  that is not a ZIP still raises `zipfile.BadZipFile`.
 
 ### Changed
 - **The Rust core is compiled into agentfactory-gen** (`agent_gen._contracts`, maturin build backend; CRAFT ADR 0006

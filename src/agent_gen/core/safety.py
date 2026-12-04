@@ -5,13 +5,10 @@ Split out of librarian.py (#189); `agent_gen.librarian` re-exports the public na
 from __future__ import annotations
 
 import json
-import logging
 import os
 import re
 import zipfile
 from pathlib import Path
-
-logger = logging.getLogger(__name__)
 
 
 def _safe_extract(zf: zipfile.ZipFile, target_dir: Path) -> None:
@@ -78,78 +75,34 @@ def _atomic_write_json(path: Path, data: dict) -> None:
         raise
 
 
-WORKFLOW_SUFFIXES = (".workflow.json", ".plan.json")  # plus .md workflows under orchestration/workflows/
-
-
-def _is_workflow_member(name: str) -> bool:
-    return name.endswith(WORKFLOW_SUFFIXES) or ("/workflows/" in name and name.endswith(".md"))
-
-
 def _workflow_has_shell_steps(raw: bytes, name: str = "x.workflow.json") -> bool:
     """True when a workflow (.workflow.json, .plan.json or a .md with a json block) declares any shell step.
 
     Anything that cannot be parsed is assumed to have one. A .md without a json block is not a workflow.
+    The rules are the shared Rust core's (crates/craft-contracts, CRAFT ADR 0007).
     """
-    try:
-        text = raw.decode("utf-8")
-        if name.endswith(".md"):
-            from ..orchestrate.models import _first_json_fence
+    from ..orchestrate.rust_core import core
 
-            block = _first_json_fence(text)
-            if block is None:
-                return False
-            text = block
-        data = json.loads(text)
-        return any(
-            isinstance(step, dict) and step.get("type", "shell") == "shell"  # models.py default
-            for step in data.get("steps", [])
-        )
-    except (ValueError, AttributeError, UnicodeDecodeError):
-        return True
+    return bool(core().workflow_has_shell_steps(raw, name))
 
 
 def _inspect_zip(zip_path: Path) -> dict:
-    """Inspect a ZIP's contents without extracting anything to disk.
+    """Inspect a ZIP's contents without extracting anything to disk (the import gate, CRAFT ADR 0007).
 
     Returns:
         has_manifest     — bool, agent-manifest.json present at root
         names            — list of all member filenames
         scripts          — list of members under scripts/ that are files (path-prefix)
         executable_files — scripts/ members + shebang-detected files in commands/ and orchestration/
-                           + orchestration workflows that declare shell steps
+                           + workflows there that declare shell steps + members that can't be read
         structure_ok     — bool, has agent-manifest.json + at least one tracked dir
+
+    The rules are the shared Rust core's (crates/craft-contracts `unit.rs`), the same code the webapp runs as
+    WebAssembly. Raises zipfile.BadZipFile when the file is not a readable ZIP archive.
     """
-    _SHEBANG_DIRS = frozenset(("commands", "orchestration"))
-    with zipfile.ZipFile(zip_path) as zf:
-        names = zf.namelist()
-        shebang_files: list[str] = []
-        for n in names:
-            if n.endswith("/"):
-                continue
-            prefix = n.split("/")[0]
-            if prefix in _SHEBANG_DIRS:
-                try:
-                    with zf.open(n) as member:
-                        head = member.read(2)
-                        if head == b"#!":
-                            shebang_files.append(n)
-                        elif _is_workflow_member(n) and _workflow_has_shell_steps(head + member.read(), n):
-                            # Workflow shell steps run through `orchestrate run` (shell=True).
-                            shebang_files.append(n)
-                except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError) as exc:
-                    # A member we cannot read cannot be shown to be harmless: gate it like a script.
-                    logger.warning("cannot inspect %s in %s (%s); treating it as executable", n, zip_path, exc)
-                    shebang_files.append(n)
-    scripts = [n for n in names if n.startswith("scripts/") and not n.endswith("/")]
-    executable_files = scripts + shebang_files
-    has_manifest = "agent-manifest.json" in names
-    tracked_dirs_found = any(
-        any(n.startswith(d + "/") for n in names) for d in ["skills", "commands", "docs", "scripts", "orchestration"]
-    )
-    return {
-        "has_manifest": has_manifest,
-        "names": names,
-        "scripts": scripts,
-        "executable_files": executable_files,
-        "structure_ok": has_manifest and tracked_dirs_found,
-    }
+    from ..orchestrate.rust_core import core
+
+    report = json.loads(core().inspect_unit(Path(zip_path).read_bytes()))
+    if "error" in report:
+        raise zipfile.BadZipFile(f"{zip_path}: {report['error']}")
+    return report

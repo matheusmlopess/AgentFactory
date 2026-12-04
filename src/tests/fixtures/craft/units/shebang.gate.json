@@ -1,0 +1,16 @@
+{
+  "about": "files starting with #! under commands/ and orchestration/ are gated",
+  "names": [
+    "agent-manifest.json",
+    "commands/deploy",
+    "commands/help.md",
+    "orchestration/hook.py"
+  ],
+  "has_manifest": true,
+  "structure_ok": true,
+  "scripts": [],
+  "executable_files": [
+    "commands/deploy",
+    "orchestration/hook.py"
+  ]
+}

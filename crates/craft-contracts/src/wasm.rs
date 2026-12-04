@@ -19,6 +19,18 @@ pub fn validate_run(json: &str) -> String {
     as_json(crate::validate_run(json))
 }
 
+/// The import gate's report for a unit ZIP (ADR 0007), as JSON text (`{"error": ...}` when it is not a ZIP).
+#[wasm_bindgen(js_name = inspectUnit)]
+pub fn inspect_unit(zip_bytes: &[u8]) -> String {
+    crate::inspect_unit_json(zip_bytes)
+}
+
+/// True when a member name is a workflow file (`*.workflow.json`, `*.plan.json`, or a `.md` under `workflows/`).
+#[wasm_bindgen(js_name = isWorkflowMember)]
+pub fn is_workflow_member(name: &str) -> bool {
+    crate::is_workflow_member(name)
+}
+
 /// The contract formats this build implements.
 #[wasm_bindgen(js_name = formats)]
 pub fn formats() -> String {
